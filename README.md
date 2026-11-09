@@ -70,7 +70,6 @@ colcon test-result --verbose
 - [架构及接口](docs/architecture.md)：映射执行位置、参数归属和话题。
 - [新增机器人](docs/robot_adaptation.md)：千寻、珞石或其他主臂的接入步骤。
 - [迁移与验证记录](docs/validation.md)：保留项、删减项和验证边界。
-- [上传 GitLab](docs/gitlab_setup.md)：本地提交后的远端操作。
 
 各主臂配置中的数值来自原设备调试，不能视作新设备通用标定。`factr_leader/config/device_a/` 和 `device_b/` 已包含对应实物的完整串口路径及控制参数，随 Git 维护；选择 `leader_device` 即可加载。天机网络地址通过启动参数显式指定。
 
