@@ -1,7 +1,6 @@
-# Example hardware tuning. Replace serial path and verify calibration.
 name: grav_comp_m6_left
 dynamixel:
-  dynamixel_port: /dev/serial/by-id/REPLACE_WITH_DEVICE_B_LEFT_LEADER
+  dynamixel_port: /dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTB8HNOT-if00-port0
   servo_types: [XM430-W350, XM430-W350, XC330-T288, XC330-T288, XC330-T288, XC330-T288, XC330-T288, XC330-T288]
   baudrate: 4000000
   current_limit_ma: [500.0, 500.0, 300.0, 300.0, 180.0, 180.0, 180.0, 50.0]

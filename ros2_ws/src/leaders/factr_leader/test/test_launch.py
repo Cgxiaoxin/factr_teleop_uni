@@ -186,12 +186,12 @@ def test_profile_configuration_matches_leader_devices_and_preserves_gains():
                              for side in ("left", "right")]
     left, right = [load_config(PACKAGE_ROOT / "config/device_b" / f"grav_comp_m6_{side}.yaml")
                    for side in ("left", "right")]
-    assert device_a_left.dynamixel.dynamixel_port == "/dev/serial/by-id/REPLACE_WITH_DEVICE_A_LEFT_LEADER"
-    assert device_a_right.dynamixel.dynamixel_port == "/dev/serial/by-id/REPLACE_WITH_DEVICE_A_RIGHT_LEADER"
+    assert device_a_left.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTBEO9L1-if00-port0"
+    assert device_a_right.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTBEO8WL-if00-port0"
     assert device_a_right.dynamixel.joint_signs == (1, -1, 1, -1, 1, 1, 1, 1)
-    # Public profiles have distinct placeholders; original ports are in ignored local files.
-    assert left.dynamixel.dynamixel_port == "/dev/serial/by-id/REPLACE_WITH_DEVICE_B_LEFT_LEADER"
-    assert right.dynamixel.dynamixel_port == "/dev/serial/by-id/REPLACE_WITH_DEVICE_B_RIGHT_LEADER"
+    # Each physical leader arm keeps its own persistent USB serial identifier.
+    assert left.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTB8HNOT-if00-port0"
+    assert right.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTAO51EA-if00-port0"
     assert left.dynamixel.dynamixel_port != right.dynamixel.dynamixel_port
     assert left.dynamixel.dynamixel_port != device_a_left.dynamixel.dynamixel_port
     assert right.dynamixel.joint_signs == (1, -1, 1, -1, 1, -1, -1, -1)

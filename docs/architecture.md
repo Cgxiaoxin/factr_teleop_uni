@@ -36,7 +36,6 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
 | `skye_robot_driver/config` | SDK 通信、从臂硬件限位、控制模式、夹爪、命令超时 |
 | `teleop_bringup/config/factr_skye` | 主从顺序、方向、偏移、相对映射选项和同步标定 |
 | `teleop_bringup/config/fastrtps_teleop.xml` | 整套系统使用的 DDS 配置，尊重已设置的环境变量 |
-| 项目根目录 `config/local` | 不提交的设备配置副本；由启动参数选择 |
 
 主臂单独启动和组合启动均使用 `leader_device=device_a|device_b` 选择实物主手，默认 Device A。组合启动另外使用 `follower_profile=thor|orin` 选择天机从臂控制器配置，默认 Thor。两个选择互相独立。
 

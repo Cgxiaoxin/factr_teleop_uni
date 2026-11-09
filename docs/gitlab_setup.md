@@ -22,4 +22,4 @@ git push -u origin main
 
 HTTPS 和 SSH 两种 `remote add` 只执行其中一种。若 origin 已存在，先用 `git remote -v` 核实地址；确需调整时使用 `git remote set-url origin 新地址`。
 
-天机 SDK 的头文件／动态库和 `config/local/` 原设备配置不会随推送上传。从其他电脑克隆后，需要自行安装 SDK 并提供设备配置。模型原始 BSD 授权材料的待核实项见根目录 THIRD_PARTY_NOTICES；可先使用私有仓库进行开发，但私有仓库并不替代第三方授权要求。
+天机 SDK 的头文件／动态库不会随推送上传，从其他电脑克隆后需要自行安装 SDK。Device A/B 的串口与控制配置随 Git 维护；使用其他实物或更换 USB 转串口适配器时，需要更新对应配置。模型原始 BSD 授权材料的待核实项见根目录 THIRD_PARTY_NOTICES；可先使用私有仓库进行开发，但私有仓库并不替代第三方授权要求。

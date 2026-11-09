@@ -18,5 +18,8 @@ Device A 的串口、零点、舵机方向、电流上限、补偿和同步控�
 `left_config/right_config` 可覆盖对应侧的默认主手文件。直接运行驱动且未指定
 `config_path` 时，读取 `device_a/grav_comp_m6_{side}.yaml`。
 
-公共文件的串口仍是占位符，零点与控制参数需要核对实物。设备本地副本放在
-项目根目录的 `config/local/`，通过上述参数显式选择。
+设备文件已包含对应实物的完整 `/dev/serial/by-id/` 串口路径，与控制参数一起
+随 Git 维护。选择设备即可加载串口，无需额外的本地配置副本。更换 USB 转串口
+适配器后更新对应 `dynamixel_port`；零点与控制参数仍需核对实物。
+
+临时调试可用 `left_config/right_config` 指定自定义文件，`*.local.yaml` 仍被 Git 忽略。

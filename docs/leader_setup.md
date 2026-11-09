@@ -4,7 +4,7 @@
 
 主臂配置按实物设备放在 `factr_leader/config/device_a/` 和 `device_b/`，每套各含左右臂 YAML。Device A 常搭配 Thor 控制器，Device B 常搭配 Orin 控制器；这些搭配不限制主手设备的选择。
 
-公共 YAML 中串口是占位名。不要将同一设备的调试增益、电流上限和零位直接套用到另一台主臂。迁移时已把带原串口标识的副本保存到项目根目录 `config/local/{thor,orin}_{left,right}.local.yaml`，这些文件不进入 Git。本次保留这些本地副本的历史文件名：`thor_*` 对应 Device A，`orin_*` 对应 Device B；新建本地副本建议使用 `device_a_*`、`device_b_*` 命名。
+每份设备 YAML 已包含实机的完整 `/dev/serial/by-id/` 串口路径和控制参数，随 Git 维护。选择 `leader_device` 即可加载对应左右串口，无需额外的本地副本。更换 USB 转串口适配器时，更新对应 `dynamixel_port`。不要将同一设备的调试增益、电流上限和零位直接套用到另一台主臂。
 
 ## 检查和标定
 
@@ -23,14 +23,12 @@
 ```bash
 ros2 launch teleop_bringup factr_skye.launch.py \
   leader_device:=device_a follower_profile:=thor side:=dual \
-  robot_ip:=ROBOT_IP connect_on_startup:=true \
-  left_config:=$HOME/projects/factr_teleop_uni/config/local/thor_left.local.yaml \
-  right_config:=$HOME/projects/factr_teleop_uni/config/local/thor_right.local.yaml
+  robot_ip:=ROBOT_IP connect_on_startup:=true
 ```
 
 将 `ROBOT_IP` 替换为实际 IPv4 地址。`side` 只选择主臂节点；天机 SDK 驱动仍管理两条从臂。`connect_on_startup=false` 仅禁止从臂连接，主臂仍会打开串口，不能把它当成仿真开关。
 
-Device B＋Orin 使用 `leader_device:=device_b follower_profile:=orin`，并将左右本地配置换成 Device B 的文件。
+Device B＋Orin 使用 `leader_device:=device_b follower_profile:=orin`，自动加载 Device B 的左右主臂配置。
 
 Device A＋Orin 保留 Device A 的主臂参数，另行提供这对设备的映射文件：
 
@@ -38,9 +36,7 @@ Device A＋Orin 保留 Device A 的主臂参数，另行提供这对设备的映
 ros2 launch teleop_bringup factr_skye.launch.py \
   leader_device:=device_a follower_profile:=orin side:=dual \
   pairing_config:=/absolute/path/device_a_skye_orin.yaml \
-  robot_ip:=ROBOT_IP connect_on_startup:=true \
-  left_config:=$HOME/projects/factr_teleop_uni/config/local/thor_left.local.yaml \
-  right_config:=$HOME/projects/factr_teleop_uni/config/local/thor_right.local.yaml
+  robot_ip:=ROBOT_IP connect_on_startup:=true
 ```
 
 上面的映射路径需要替换为实际完成标定的文件。仓库目前只提供
@@ -69,7 +65,9 @@ ros2 service call /follower/stop_motion std_srvs/srv/Trigger '{}'
 
 ```bash
 ros2 launch factr_leader start_teleop_m6_left.launch.py \
-  leader_device:=device_a left_config:=/absolute/path/left.local.yaml
+  leader_device:=device_a
 ```
+
+临时调试时，仍可通过 `left_config:=/absolute/path/left.local.yaml` 或 `right_config` 覆盖对应侧的设备配置；`*.local.yaml` 被 Git 忽略。
 
 单独启动仍使用 `/follower/left/joint_states` 与 `/leader/left/command` 等通用话题，不连接某个品牌的 SDK。没有有效反馈时不接受从臂同步。运行和诊断接口见 architecture.md。

@@ -9,8 +9,9 @@ The defaults are Device A and Thor. Without `pairing_config`, the launch loads
 `config/factr_skye/{leader_device}_skye_{follower_profile}.yaml`.
 Other combinations, including Device A with Orin, require an explicit calibrated
 `pairing_config`; a missing file fails before any nodes are started.
-Use explicit `left_config`, `right_config`, and `pairing_config` overrides for
-calibrated deployments. Both profiles contain inherited trajectory limits; verify them on the actual hardware.
+Packaged Device A/B configurations include their physical USB serial paths.
+Use `left_config`, `right_config`, and `pairing_config` for custom overrides.
+Both devices retain their existing trajectory limits; verify them on the actual hardware.
 
 The former combined `hardware_profile` argument has been replaced by these two
 arguments; there is no legacy alias.

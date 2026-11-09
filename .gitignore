@@ -16,7 +16,6 @@ __pycache__/
 .idea/
 .DS_Store
 # Device-local overrides and credentials
-config/local/
 *.local.yaml
 .env
 .env.*
