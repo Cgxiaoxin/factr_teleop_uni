@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>factr_leader</name>
+  <version>0.1.0</version>
+  <description>FACTR-style leader-arm teleoperation for M6 leaders</description>
+
+  <maintainer email="yy.liu.cn@outlook.com">vitai</maintainer>
+  <author email="yy.liu.cn@outlook.com">vitai</author>
+  <license>Apache-2.0</license>
+
+  <depend>rclpy</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>pinocchio</exec_depend>
+  <depend>python3-numpy</depend>
+  <depend>python3-yaml</depend>
+  <exec_depend>dynamixel_sdk</exec_depend>
+  <exec_depend>factr_leader_description</exec_depend>
+  <exec_depend>teleop_mapping</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>ros2topic</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

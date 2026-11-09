@@ -1,0 +1,26 @@
+# Generated files
+build/
+install/
+log/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+.coverage
+*.log
+*.bag
+*.db3
+*.mcap
+.vscode/
+.idea/
+.DS_Store
+# Device-local overrides and credentials
+config/local/
+*.local.yaml
+.env
+.env.*
+!.env.example
+# Vendor SDK payload is local-only until redistribution terms are established.
+/third_party/gento_sdk/include/
+/third_party/gento_sdk/lib/**/*.so*

@@ -1,0 +1,112 @@
+# Hardware/driver parameters only. Set robot_ip explicitly before connecting.
+skye_robot_driver:
+  ros__parameters:
+    robot_ip: 127.0.0.1
+    control_mode: imp_joint
+    left_velocity_ratio: 100
+    right_velocity_ratio: 100
+    left_acceleration_ratio: 100
+    right_acceleration_ratio: 100
+    state_publish_hz: 250.0
+    left_flange_frame_id: ''
+    right_flange_frame_id: ''
+    cmd_cycle_time_ms: 4
+    connect_on_startup: false
+    left_joint_limits_min:
+    - -3.1067
+    - -2.0944
+    - -3.1067
+    - -2.5307
+    - -3.1067
+    - -1.0472
+    - -1.5708
+    left_joint_limits_max:
+    - 3.1067
+    - 2.0944
+    - 3.1067
+    - 1.0472
+    - 3.1067
+    - 1.0472
+    - 1.5708
+    right_joint_limits_min:
+    - -3.1067
+    - -2.0944
+    - -3.1067
+    - -2.5307
+    - -3.1067
+    - -1.0472
+    - -1.5708
+    right_joint_limits_max:
+    - 3.1067
+    - 2.0944
+    - 3.1067
+    - 1.0472
+    - 3.1067
+    - 1.0472
+    - 1.5708
+    max_delta_per_cycle: 0.01
+    command_timeout_s: 0.5
+    impedance_stiffness:
+    - 25.0
+    - 25.0
+    - 25.0
+    - 25.0
+    - 25.0
+    - 25.0
+    - 25.0
+    impedance_damping:
+    - 6.0
+    - 6.0
+    - 6.0
+    - 6.0
+    - 6.0
+    - 6.0
+    - 6.0
+    cartesian_stiffness:
+    - 2000.0
+    - 2000.0
+    - 2000.0
+    - 100.0
+    - 100.0
+    - 100.0
+    - 50.0
+    cartesian_damping:
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 0.1
+    - 1.0
+    gripper_left_type: dm4310
+    gripper_right_type: dm4310
+    enable_gripper: true
+    gripper_left_motor_id: 1
+    gripper_right_motor_id: 2
+    gripper_right_terminal: 1
+    gripper_invert: true
+    gripper_left_invert: true
+    gripper_right_invert: true
+    gripper_kp: 3.0
+    gripper_kd: 0.12
+    gripper_rate_hz: 100.0
+    gripper_feedback_timeout_ms: 1
+    gripper_pos_min: 0.0
+    gripper_pos_max: 1.6
+    gripper_close_limit: 0.93
+    gripper_left_robotiq_slave_id: 9
+    gripper_right_robotiq_slave_id: 9
+    gripper_left_robotiq_485_channel: 485A
+    gripper_right_robotiq_485_channel: 485A
+    gripper_left_robotiq_terminal: 0
+    gripper_right_robotiq_terminal: 1
+    gripper_robotiq_speed: 255
+    gripper_robotiq_force: 40
+    gripper_robotiq_pos_min_mm: 0.0
+    gripper_left_robotiq_pos_min_mm: 2.0
+    gripper_right_robotiq_pos_min_mm: 8.0
+    gripper_robotiq_pos_max_mm: 50.0
+    gripper_left_robotiq_pos_max_mm: 50.0
+    gripper_right_robotiq_pos_max_mm: 50.0
+    gripper_robotiq_modbus_timeout_ms: 200
+    applied_action_qos_depth: 20

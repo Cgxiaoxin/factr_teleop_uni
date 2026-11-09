@@ -1,0 +1,7 @@
+# Direct Python dependencies; ROS packages are installed through ROS/rosdep.
+# Pinocchio is provided by the ROS/system installation (Python import: pinocchio).
+# See docs/validation.md for versions actually used during this migration.
+numpy
+PyYAML
+ruckig
+dynamixel-sdk

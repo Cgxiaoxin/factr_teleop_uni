@@ -1,0 +1,42 @@
+joint:
+  enable: false
+  follower_gravity_comp_enable: true
+  dynamics:
+    follower_urdf_package: skye_robot_description
+    follower_urdf: urdf/skye_m6.urdf
+    follower_joint_offset: 0
+    follower_gravity_in_world:
+    - 0.0
+    - 0.0
+    - -9.81
+  gain:
+  - 0.2
+  - 0.2
+  - 0.5
+  - 0.5
+  - 0.5
+  - 0.5
+  - 0.5
+  damping:
+  - 0.04
+  - 0.04
+  - 0.02
+  - 0.02
+  - 0.02
+  - 0.02
+  - 0.02
+  motor_scalar:
+  - 43.9
+  - 43.9
+  - 66
+  - 66
+  - 18
+  - 18
+  - 18
+gripper:
+  enable: false
+  gain: 20.0
+  ema_beta: 0.85
+  effort_threshold: -0.25
+  damping: 0.04
+  ema_fast_alpha: 0.6
