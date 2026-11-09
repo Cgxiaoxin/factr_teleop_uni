@@ -12,72 +12,16 @@ skye_robot_driver:
     right_flange_frame_id: ''
     cmd_cycle_time_ms: 4
     connect_on_startup: false
-    left_joint_limits_min:
-    - -3.1067
-    - -2.0944
-    - -3.1067
-    - -2.5307
-    - -3.1067
-    - -1.0472
-    - -1.5708
-    left_joint_limits_max:
-    - 3.1067
-    - 2.0944
-    - 3.1067
-    - 1.0472
-    - 3.1067
-    - 1.0472
-    - 1.5708
-    right_joint_limits_min:
-    - -3.1067
-    - -2.0944
-    - -3.1067
-    - -2.5307
-    - -3.1067
-    - -1.0472
-    - -1.5708
-    right_joint_limits_max:
-    - 3.1067
-    - 2.0944
-    - 3.1067
-    - 1.0472
-    - 3.1067
-    - 1.0472
-    - 1.5708
+    left_joint_limits_min: [-3.1067, -2.0944, -3.1067, -2.5307, -3.1067, -1.0472, -1.5708]
+    left_joint_limits_max: [3.1067, 2.0944, 3.1067, 1.0472, 3.1067, 1.0472, 1.5708]
+    right_joint_limits_min: [-3.1067, -2.0944, -3.1067, -2.5307, -3.1067, -1.0472, -1.5708]
+    right_joint_limits_max: [3.1067, 2.0944, 3.1067, 1.0472, 3.1067, 1.0472, 1.5708]
     max_delta_per_cycle: 0.01
     command_timeout_s: 0.5
-    impedance_stiffness:
-    - 25.0
-    - 25.0
-    - 25.0
-    - 25.0
-    - 25.0
-    - 25.0
-    - 25.0
-    impedance_damping:
-    - 6.0
-    - 6.0
-    - 6.0
-    - 6.0
-    - 6.0
-    - 6.0
-    - 6.0
-    cartesian_stiffness:
-    - 2000.0
-    - 2000.0
-    - 2000.0
-    - 100.0
-    - 100.0
-    - 100.0
-    - 50.0
-    cartesian_damping:
-    - 0.1
-    - 0.1
-    - 0.1
-    - 0.1
-    - 0.1
-    - 0.1
-    - 1.0
+    impedance_stiffness: [25.0, 25.0, 25.0, 25.0, 25.0, 25.0, 25.0]
+    impedance_damping: [6.0, 6.0, 6.0, 6.0, 6.0, 6.0, 6.0]
+    cartesian_stiffness: [2000.0, 2000.0, 2000.0, 100.0, 100.0, 100.0, 50.0]
+    cartesian_damping: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1.0]
     gripper_left_type: dm4310
     gripper_right_type: dm4310
     enable_gripper: true
