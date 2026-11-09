@@ -18,7 +18,7 @@ from factr_leader import sync_trial
 
 @pytest.fixture(params=["left", "right"])
 def config(request):
-    config = load_config(Path(__file__).parents[1] / "config" /
+    config = load_config(Path(__file__).parents[1] / "config/device_a" /
                          f"grav_comp_m6_{request.param}.yaml", require_runtime=True)
     # Keep the duration cases independent of the packaged rest-pose tuning.
     barrier = config.controller.limit_barrier_control
@@ -83,7 +83,7 @@ def test_multijoint_relative_move_validates_input_and_trajectory(config, kwargs,
 
 def test_multijoint_relative_cli_offline_preview(config, capsys):
     side = "left" if "left" in config.controller.joint_gravity_comp.dynamics.leader_urdf else "right"
-    path = Path(__file__).parents[1] / "config" / f"grav_comp_m6_{side}.yaml"
+    path = Path(__file__).parents[1] / "config/device_a" / f"grav_comp_m6_{side}.yaml"
     sync_trial.main(["move", "--side", side, "--config", str(path),
                      "--start", "-1.46", "1.70", "0.14", "0.005", "0.10", "0.11", "0.17", "0.4",
                      "--deltas", "0", "0", "0", "0.05", "0", "-0.05", "0"])

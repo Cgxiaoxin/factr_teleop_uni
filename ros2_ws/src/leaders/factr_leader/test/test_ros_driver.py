@@ -30,7 +30,7 @@ from factr_leader.state_machine import ControlMode
 
 
 def test_leader_dynamics_loads_when_gravity_comp_is_disabled(monkeypatch):
-    config = module.load_config(Path(__file__).parents[1] / "config/grav_comp_m6_left.yaml")
+    config = module.load_config(Path(__file__).parents[1] / "config/device_a/grav_comp_m6_left.yaml")
     gravity = replace(config.controller.joint_gravity_comp, enable=False)
     config = replace(config, controller=replace(config.controller, joint_gravity_comp=gravity))
     monkeypatch.setattr(module, "get_package_share_directory", lambda package: f"/share/{package}")
@@ -106,7 +106,7 @@ def make_node(context, monkeypatch, tmp_path):
              hardware=None, record_publishers=True, gravity_test=None, limit_test=None,
              friction_test=None, diagnostics=False, use_default_factory=False,
              temperature_rate=None, sync_mapping=None, **kwargs):
-        source = Path(__file__).parents[1] / "config" / f"grav_comp_m6_{side}.yaml"
+        source = Path(__file__).parents[1] / "config/device_a" / f"grav_comp_m6_{side}.yaml"
         document = yaml.safe_load(source.read_text(encoding="utf-8"))
         document["dynamixel"].update({
             "joint_offsets": [0.0] * 8, "current_limit_ma": [50.0] * 8,
@@ -713,7 +713,7 @@ def test_invalid_config_values_fail_before_hardware_open(make_node, key, value):
 
 def test_missing_current_limit_fails_before_hardware_open(make_node, tmp_path):
     hardware = Hardware()
-    template = Path(__file__).parents[1] / "config/grav_comp_m6_left.yaml"
+    template = Path(__file__).parents[1] / "config/device_a/grav_comp_m6_left.yaml"
     document = yaml.safe_load(template.read_text())
     document["dynamixel"].pop("current_limit_ma")
     config = tmp_path / "without_current_limit.yaml"
@@ -725,7 +725,7 @@ def test_missing_current_limit_fails_before_hardware_open(make_node, tmp_path):
 
 def test_missing_ruckig_limits_fail_before_hardware_open(make_node, tmp_path):
     hardware = Hardware()
-    template = Path(__file__).parents[1] / "config/grav_comp_m6_left.yaml"
+    template = Path(__file__).parents[1] / "config/device_a/grav_comp_m6_left.yaml"
     document = yaml.safe_load(template.read_text())
     document["dynamixel"].update({"joint_offsets": [0.0] * 8, "current_limit_ma": [50.0] * 8})
     document["controller"]["sync_hold_control"]["ruckig"].pop("max_velocity")
@@ -930,7 +930,7 @@ def test_constructor_failure_closes_partially_open_device(make_node):
 
 def test_config_path_resolution(monkeypatch, tmp_path):
     monkeypatch.setattr(module, "get_package_share_directory", lambda package: str(tmp_path))
-    assert module.resolve_config_path("", "right") == tmp_path / "config/grav_comp_m6_right.yaml"
+    assert module.resolve_config_path("", "right") == tmp_path / "config/device_a/grav_comp_m6_right.yaml"
     assert module.resolve_config_path("custom.yaml", "left") == tmp_path / "config/custom.yaml"
     absolute = tmp_path / "elsewhere.yaml"
     assert module.resolve_config_path(str(absolute), "left") == absolute

@@ -17,7 +17,7 @@ from factr_leader.dynamixel_driver import (
 
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
-LEFT_CONFIG = PACKAGE_ROOT / "config" / "grav_comp_m6_left.yaml"
+LEFT_CONFIG = PACKAGE_ROOT / "config/device_a" / "grav_comp_m6_left.yaml"
 
 
 class FakeReadOnlyDriver:

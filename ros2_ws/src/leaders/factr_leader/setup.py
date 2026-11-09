@@ -8,9 +8,9 @@ data_files = [
     ("share/" + package_name, ["package.xml", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"]),
 ]
 for root in (Path("config"), Path("launch")):
-    for directory in sorted({p.parent for p in root.rglob("*") if p.is_file() and p.suffix in (".py", ".yaml", ".xml")}):
+    for directory in sorted({p.parent for p in root.rglob("*") if p.is_file() and p.suffix in (".py", ".yaml", ".xml", ".md")}):
         data_files.append(("share/" + package_name + "/" + str(directory),
-                           [str(p) for p in sorted(directory.iterdir()) if p.is_file() and p.suffix in (".py", ".yaml", ".xml")]))
+                           [str(p) for p in sorted(directory.iterdir()) if p.is_file() and p.suffix in (".py", ".yaml", ".xml", ".md")]))
 setup(name=package_name, version="0.1.0", packages=find_packages(exclude=("test",)),
       data_files=data_files, install_requires=["setuptools"], zip_safe=True,
       maintainer="lyy", maintainer_email="yy.liu.cn@outlook.com",

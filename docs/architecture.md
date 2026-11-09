@@ -26,19 +26,23 @@
 follower[i] = signs[i] × leader[order[i]] + offsets[i]
 ```
 
-主臂同步调用这个关系的逆变换。FACTR＋天机组合显式使用恒等同步，保持旧流程。特别是 Orin 的相对命令腕部反向，不自动当作绝对标定用于同步。新组合需要重新标定并验证。
+主臂同步调用这个关系的逆变换。现有 Device A＋Thor、Device B＋Orin 组合显式使用恒等同步，保持旧流程。特别是 Device B＋Orin 的相对命令腕部反向，不自动当作绝对标定用于同步。新组合需要重新标定并验证。
 
 ## 配置归属
 
 | 位置 | 内容 |
 |---|---|
-| `factr_leader/config` | 舵机、串口、主臂模型、补偿、主臂限位、轨迹及反馈超时 |
+| `factr_leader/config/{device_a,device_b}` | 按实物主手分组的舵机、串口、主臂模型、补偿、主臂限位、轨迹及反馈超时 |
 | `skye_robot_driver/config` | SDK 通信、从臂硬件限位、控制模式、夹爪、命令超时 |
 | `teleop_bringup/config/factr_skye` | 主从顺序、方向、偏移、相对映射选项和同步标定 |
 | `teleop_bringup/config/fastrtps_teleop.xml` | 整套系统使用的 DDS 配置，尊重已设置的环境变量 |
 | 项目根目录 `config/local` | 不提交的设备配置副本；由启动参数选择 |
 
-`hardware_profile=thor|orin` 选择原有两套设备组合。它们是历史设备配置名称，不代表支持任意同名计算平台。主臂单独启动暂保留原参数名 `robot_profile`。主臂文件覆盖参数为 `left_config/right_config`，组合映射覆盖参数为 `pairing_config`。
+主臂单独启动和组合启动均使用 `leader_device=device_a|device_b` 选择实物主手，默认 Device A。组合启动另外使用 `follower_profile=thor|orin` 选择天机从臂控制器配置，默认 Thor。两个选择互相独立。
+
+主臂文件覆盖参数为 `left_config/right_config`。组合映射优先使用显式 `pairing_config`，否则读取 `teleop_bringup/config/factr_skye/{leader_device}_skye_{follower_profile}.yaml`。已提供 Device A＋Thor、Device B＋Orin 两份历史映射；Device A＋Orin 等其他组合需要显式提供已标定的映射，缺少文件时在启动节点前报错。不能仅凭控制器类型选取另一套主手的映射。
+
+原主臂 `robot_profile` 和组合启动 `hardware_profile` 参数已替换，不保留别名。天机驱动单独启动的 `hardware_profile` 仅选择从臂配置，保持原接口。
 
 ## 组合启动的话题
 

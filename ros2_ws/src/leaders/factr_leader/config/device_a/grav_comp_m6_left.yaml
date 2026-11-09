@@ -1,19 +1,19 @@
 # Example hardware tuning. Replace serial path and verify calibration.
-name: grav_comp_m6_right
+name: grav_comp_m6_left
 dynamixel:
-  dynamixel_port: /dev/serial/by-id/REPLACE_WITH_THOR_RIGHT_LEADER
+  dynamixel_port: /dev/serial/by-id/REPLACE_WITH_DEVICE_A_LEFT_LEADER
   servo_types: [XM430-W350, XM430-W350, XC330-T288, XC330-T288, XC330-T288, XC330-T288, XC330-T288, XC330-T288]
   baudrate: 4000000
   current_limit_ma: [500.0, 500.0, 450.0, 250.0, 180.0, 180.0, 180.0, 50.0]
   joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
-  joint_signs: [1, -1, 1, -1, 1, 1, 1, 1]
+  joint_signs: [1, 1, 1, 1, 1, -1, -1, 1]
 controller:
   frequency: 250
   joint_gravity_comp:
     enable: true
     dynamics:
       leader_urdf_package: factr_leader_description
-      leader_urdf: urdf/m6right_isomorphism.urdf
+      leader_urdf: urdf/m6left_isomorphism.urdf
     mode: position_only
     gain: [0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.5]
   static_friction_comp:

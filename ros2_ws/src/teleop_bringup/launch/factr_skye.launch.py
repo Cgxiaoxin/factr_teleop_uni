@@ -18,12 +18,18 @@ def _setup(context):
     def arg(name):
         return LaunchConfiguration(name).perform(context)
 
-    profile = arg("hardware_profile")
+    device = arg("leader_device")
+    profile = arg("follower_profile")
     sides = ("left", "right") if arg("side") == "dual" else (arg("side"),)
     leader_share = Path(get_package_share_directory("factr_leader"))
     driver_share = Path(get_package_share_directory("skye_robot_driver"))
     share = Path(get_package_share_directory("teleop_bringup"))
-    pairing = Path(arg("pairing_config") or share / "config/factr_skye" / f"{profile}.yaml")
+    pairing = Path(arg("pairing_config") or share / "config/factr_skye" /
+                   f"{device}_skye_{profile}.yaml")
+    if not pairing.is_file():
+        raise ValueError(
+            f"Pairing configuration not found for {device} + {profile}: {pairing}. "
+            "Set pairing_config to the calibrated mapping for this combination.")
     pairing_data = yaml.safe_load(pairing.read_text())
     if not isinstance(pairing_data, dict) or "skye_robot_driver" not in pairing_data:
         raise ValueError("pairing_config requires skye_robot_driver parameters")
@@ -32,7 +38,7 @@ def _setup(context):
     configs = []
     for side in sides:
         config = Path(arg(f"{side}_config") or leader_share / "config" /
-                      ("orin" if profile == "orin" else "") / f"grav_comp_m6_{side}.yaml")
+                      device / f"grav_comp_m6_{side}.yaml")
         if not config.is_absolute():
             config = leader_share / config
         load_config(config, require_runtime=True)
@@ -86,12 +92,16 @@ def _setup(context):
 
 def generate_launch_description():
     return LaunchDescription([
-        DeclareLaunchArgument("hardware_profile", default_value="thor", choices=["thor", "orin"]),
+        DeclareLaunchArgument("leader_device", default_value="device_a", choices=["device_a", "device_b"],
+                              description="Physical FACTR leader device"),
+        DeclareLaunchArgument("follower_profile", default_value="thor", choices=["thor", "orin"],
+                              description="Skye follower controller configuration"),
         DeclareLaunchArgument("side", default_value="dual", choices=["left", "right", "dual"]),
         DeclareLaunchArgument("robot_ip", default_value="127.0.0.1"),
         DeclareLaunchArgument("connect_on_startup", default_value="false", choices=["true", "false"]),
         DeclareLaunchArgument("enable_gripper", default_value="true", choices=["true", "false"]),
-        DeclareLaunchArgument("pairing_config", default_value=""),
+        DeclareLaunchArgument("pairing_config", default_value="",
+                              description="Mapping override; empty selects the leader/follower combination file"),
         DeclareLaunchArgument("left_config", default_value=""),
         DeclareLaunchArgument("right_config", default_value=""),
         DeclareLaunchArgument("sync_diagnostics", default_value="false", choices=["true", "false"]),

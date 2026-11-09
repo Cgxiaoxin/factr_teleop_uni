@@ -19,7 +19,7 @@ from factr_leader.control_core import (
 from factr_leader.state_machine import ControlMode
 
 
-CONFIG = Path(__file__).parents[1] / "config" / "grav_comp_m6_left.yaml"
+CONFIG = Path(__file__).parents[1] / "config/device_a" / "grav_comp_m6_left.yaml"
 
 
 class FakeDynamics:

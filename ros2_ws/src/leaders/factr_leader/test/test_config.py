@@ -12,8 +12,8 @@ from factr_leader.config import ConfigError, TeleopConfig, load_config
 
 
 CONFIG_DIR = Path(__file__).parents[1] / "config"
-LEFT_CONFIG = CONFIG_DIR / "grav_comp_m6_left.yaml"
-RIGHT_CONFIG = CONFIG_DIR / "grav_comp_m6_right.yaml"
+LEFT_CONFIG = CONFIG_DIR / "device_a" / "grav_comp_m6_left.yaml"
+RIGHT_CONFIG = CONFIG_DIR / "device_a" / "grav_comp_m6_right.yaml"
 
 
 def _document(path=LEFT_CONFIG):
@@ -149,7 +149,7 @@ def test_left_and_right_configs_load_and_preserve_differences():
     assert left.controller.limit_barrier_control.gripper.gripper_setpoint == 0.5
 
 
-@pytest.mark.parametrize("profile,setpoint", [("", 0.5), ("orin", 0.5)])
+@pytest.mark.parametrize("profile,setpoint", [("device_a", 0.5), ("device_b", 0.5)])
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_packaged_gripper_setpoint_location(profile, setpoint, side):
     path = CONFIG_DIR / profile / f"grav_comp_m6_{side}.yaml"

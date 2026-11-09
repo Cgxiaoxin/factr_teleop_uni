@@ -29,10 +29,8 @@ def _existing_file(value, share, argument):
 
 def _launch_setup(context, *, sides):
     share = Path(get_package_share_directory("factr_leader"))
-    profile = LaunchConfiguration("robot_profile").perform(context)
-    config_dir = share / "config"
-    if profile == "orin":
-        config_dir /= "orin"
+    device = LaunchConfiguration("leader_device").perform(context)
+    config_dir = share / "config" / device
 
     # Resolve every requested arm before returning any executable action.
     files = []
@@ -75,10 +73,10 @@ def _launch_setup(context, *, sides):
 
 
 def leader_launch_description(sides):
-    """Declare profile and one validated configuration YAML per arm."""
+    """Declare leader device and one validated configuration YAML per arm."""
     actions = [DeclareLaunchArgument(
-        "robot_profile", default_value="thor", choices=["thor", "orin"],
-        description="Select the packaged leader hardware/control configuration",
+        "leader_device", default_value="device_a", choices=["device_a", "device_b"],
+        description="Select the physical leader device and its hardware/control configuration",
     )]
     actions.append(DeclareLaunchArgument(
         "sync_diagnostics", default_value="false", choices=["true", "false"],
@@ -92,7 +90,7 @@ def leader_launch_description(sides):
         actions.append(DeclareLaunchArgument(
             f"{side}_config", default_value="",
             description=(f"{side} unified control YAML with measured dynamixel calibration; "
-                         "empty selects the robot_profile configuration; "
+                         "empty selects the leader_device configuration; "
                          "absolute or relative to the package share"),
         ))
     actions.append(OpaqueFunction(function=_launch_setup, kwargs={"sides": sides}))

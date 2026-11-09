@@ -108,7 +108,7 @@ def test_cli_rejects_bad_timing_before_ros_is_initialized(flag, value, capsys):
 
 
 def test_cli_rejects_wrong_side_before_ros_is_initialized(capsys):
-    source = Path(__file__).parents[1] / "config/grav_comp_m6_left.yaml"
+    source = Path(__file__).parents[1] / "config/device_a/grav_comp_m6_left.yaml"
     with pytest.raises(SystemExit) as exc:
         main(["--side", "right", "--config", str(source), "--driver-config", "unused.yaml",
               "--output", "unused.json", "--operator", "test"])

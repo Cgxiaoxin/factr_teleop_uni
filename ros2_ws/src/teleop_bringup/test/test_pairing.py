@@ -9,6 +9,7 @@ import yaml
 from launch import LaunchContext
 from launch.actions import OpaqueFunction
 from launch_ros.actions import Node
+from launch_ros.utilities import evaluate_parameters
 
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -58,21 +59,69 @@ def test_composition_selects_requested_leaders_without_executing(monkeypatch, si
 
 
 def test_missing_trajectory_limit_fails_before_nodes_are_returned(monkeypatch, tmp_path):
-    data = yaml.safe_load((SHARES["factr_leader"] / "config/orin/grav_comp_m6_left.yaml").read_text())
+    data = yaml.safe_load((SHARES["factr_leader"] / "config/device_b/grav_comp_m6_left.yaml").read_text())
     data["controller"]["sync_hold_control"]["ruckig"].pop("max_velocity")
     path = tmp_path / "missing_limit.yaml"
     path.write_text(yaml.safe_dump(data))
     with pytest.raises(ValueError, match="max_velocity"):
-        expand(monkeypatch, hardware_profile="orin", left_config=str(path))
+        expand(monkeypatch, leader_device="device_b", follower_profile="orin", left_config=str(path))
 
 
-def test_orin_pairing_expands_with_current_complete_profile(monkeypatch):
-    _, nodes = expand(monkeypatch, hardware_profile="orin")
+@pytest.mark.parametrize("device,profile", [("device_a", "thor"), ("device_b", "orin")])
+def test_default_pairing_selects_device_and_controller(monkeypatch, device, profile):
+    context, nodes = expand(monkeypatch, leader_device=device, follower_profile=profile)
+    pairing = PACKAGE / f"config/factr_skye/{device}_skye_{profile}.yaml"
+    assert_selected_configs(context, nodes, device, profile, pairing)
+
+
+def assert_selected_configs(context, nodes, device, profile, pairing):
     assert len(nodes) == 3
+    driver_params = evaluate_parameters(context, nodes[0]._Node__parameters)
+    assert driver_params[:3] == (
+        SHARES["skye_robot_driver"] / "config/skye_robot.yaml",
+        SHARES["skye_robot_driver"] / f"config/profiles/{profile}.yaml",
+        pairing,
+    )
+    for side, node in zip(("left", "right"), nodes[1:]):
+        params = evaluate_parameters(context, node._Node__parameters)
+        assert params[0] == pairing
+        assert params[1]["config_path"] == str(
+            SHARES["factr_leader"] / f"config/{device}/grav_comp_m6_{side}.yaml")
+
+
+@pytest.mark.parametrize("device,profile", [("device_a", "orin"), ("device_b", "thor")])
+def test_cross_pairing_requires_explicit_mapping(monkeypatch, device, profile):
+    with pytest.raises(ValueError, match=rf"{device} \+ {profile}.*pairing_config"):
+        expand(monkeypatch, leader_device=device, follower_profile=profile)
+
+
+@pytest.mark.parametrize("device,profile", [
+    ("device_a", "thor"), ("device_b", "orin"),
+    ("device_a", "orin"), ("device_b", "thor"),
+])
+def test_explicit_pairing_keeps_device_and_controller_independent(monkeypatch, tmp_path, device, profile):
+    # Synthetic mapping tests selection only; it is not a hardware calibration.
+    source = PACKAGE / "config/factr_skye/device_a_skye_thor.yaml"
+    pairing = tmp_path / "custom_pairing.yaml"
+    pairing.write_text(source.read_text())
+    context, nodes = expand(monkeypatch, leader_device=device,
+                            follower_profile=profile, pairing_config=str(pairing))
+    assert_selected_configs(context, nodes, device, profile, pairing)
+
+
+def test_missing_explicit_pairing_does_not_fall_back(monkeypatch, tmp_path):
+    with pytest.raises(ValueError, match="pairing_config"):
+        expand(monkeypatch, pairing_config=str(tmp_path / "missing.yaml"))
+
+
+@pytest.mark.parametrize("argument", ["leader_device", "follower_profile"])
+def test_unknown_device_or_controller_is_rejected(monkeypatch, argument):
+    with pytest.raises(RuntimeError, match="is not valid"):
+        expand(monkeypatch, **{argument: "invalid"})
 
 
 def test_noninvertible_sync_calibration_is_rejected(monkeypatch, tmp_path):
-    data = yaml.safe_load((PACKAGE / "config/factr_skye/thor.yaml").read_text())
+    data = yaml.safe_load((PACKAGE / "config/factr_skye/device_a_skye_thor.yaml").read_text())
     data["factr_leader_right"]["ros__parameters"]["sync_joint_order"] = [0] * 7
     path = tmp_path / "bad.yaml"
     path.write_text(yaml.safe_dump(data))
@@ -80,12 +129,12 @@ def test_noninvertible_sync_calibration_is_rejected(monkeypatch, tmp_path):
         expand(monkeypatch, pairing_config=str(path))
 
 
-@pytest.mark.parametrize("profile", ["thor", "orin"])
-def test_driver_and_pairing_config_have_no_duplicate_parameter_ownership(profile):
+@pytest.mark.parametrize("device,profile", [("device_a", "thor"), ("device_b", "orin")])
+def test_driver_and_pairing_config_have_no_duplicate_parameter_ownership(device, profile):
     driver = SHARES["skye_robot_driver"]
     base = yaml.safe_load((driver / "config/skye_robot.yaml").read_text())["skye_robot_driver"]["ros__parameters"]
     overlay = yaml.safe_load((driver / f"config/profiles/{profile}.yaml").read_text())["skye_robot_driver"]["ros__parameters"]
-    pairing = yaml.safe_load((PACKAGE / f"config/factr_skye/{profile}.yaml").read_text())["skye_robot_driver"]["ros__parameters"]
+    pairing = yaml.safe_load((PACKAGE / f"config/factr_skye/{device}_skye_{profile}.yaml").read_text())["skye_robot_driver"]["ros__parameters"]
     assert not set(pairing) & (set(base) | set(overlay))
     assert pairing["teleop_mapping_mode"] == "relative"
     assert len(pairing["left_joint_order"]) == 7

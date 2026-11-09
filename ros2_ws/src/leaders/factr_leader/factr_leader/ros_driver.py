@@ -67,7 +67,7 @@ def _vector(value, size, label):
 
 
 def resolve_config_path(value, side):
-    path = Path(value) if value else Path(f"config/grav_comp_m6_{side}.yaml")
+    path = Path(value) if value else Path(f"config/device_a/grav_comp_m6_{side}.yaml")
     if not path.is_absolute():
         if len(path.parts) == 1:
             path = Path("config") / path

@@ -14,8 +14,8 @@ from factr_leader import low_current_check
 
 
 PACKAGE_ROOT = Path(__file__).parents[1]
-LEFT_CONFIG = PACKAGE_ROOT / "config" / "grav_comp_m6_left.yaml"
-RIGHT_CONFIG = PACKAGE_ROOT / "config" / "grav_comp_m6_right.yaml"
+LEFT_CONFIG = PACKAGE_ROOT / "config/device_a" / "grav_comp_m6_left.yaml"
+RIGHT_CONFIG = PACKAGE_ROOT / "config/device_a" / "grav_comp_m6_right.yaml"
 
 
 class FakeDriver:
