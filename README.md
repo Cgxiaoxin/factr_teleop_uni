@@ -32,7 +32,7 @@ source /opt/ros/humble/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
 ```
 
-完整构建需要天机 SDK 头文件和当前 CPU 架构的 `libGentoSDK.so`。本地已复制 x86_64 版本；从 GitHub 克隆的项目不包含 SDK 载荷，按 [SDK 说明](third_party/gento_sdk/README.md) 自行放入。
+完整构建需要天机 SDK 头文件和当前 CPU 架构的 `libGentoSDK.so`。本地已复制 x86_64 版本；从 GitLab 克隆的项目不包含 SDK 载荷，按 [SDK 说明](third_party/gento_sdk/README.md) 自行放入。
 
 ```bash
 colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -70,7 +70,7 @@ colcon test-result --verbose
 - [架构及接口](docs/architecture.md)：映射执行位置、参数归属和话题。
 - [新增机器人](docs/robot_adaptation.md)：千寻、珞石或其他主臂的接入步骤。
 - [迁移与验证记录](docs/validation.md)：保留项、删减项和验证边界。
-- [上传 GitHub](docs/github_setup.md)：本地提交后的远端操作。
+- [上传 GitLab](docs/gitlab_setup.md)：本地提交后的远端操作。
 
 各主臂配置中的数值来自原设备调试，不能视作新设备通用标定。公共配置使用串口占位名；迁移时保留的原设备串口配置位于 Git 忽略的 `config/local/`。天机网络地址通过启动参数显式指定。
 
