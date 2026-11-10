@@ -6,6 +6,7 @@ package_name = "factr_leader"
 data_files = [
     ("share/ament_index/resource_index/packages", ["resource/" + package_name]),
     ("share/" + package_name, ["package.xml", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"]),
+    ("share/" + package_name + "/hook", ["env-hooks/sync_monitor.bash"]),
 ]
 for root in (Path("config"), Path("launch")):
     for directory in sorted({p.parent for p in root.rglob("*") if p.is_file() and p.suffix in (".py", ".yaml", ".xml", ".md")}):

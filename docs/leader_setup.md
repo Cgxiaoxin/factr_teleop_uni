@@ -1,5 +1,7 @@
 # 主臂配置和使用
 
+Device A＋Thor 的现场操作顺序见[Device A＋Thor 操作清单](device_a_thor_checklist.md)。
+
 硬件沿用原 M6 主臂：ID 1–7 为臂关节，ID 8 为夹爪；Dynamixel 总线、型号、方向、偏移、限位和补偿值均在主臂 YAML 中。
 
 主臂配置按实物设备放在 `factr_leader/config/device_a/` 和 `device_b/`，每套各含左右臂 YAML。Device A 常搭配 Thor 控制器，Device B 常搭配 Orin 控制器；这些搭配不限制主手设备的选择。
@@ -22,8 +24,11 @@
 
 ```bash
 ros2 launch teleop_bringup factr_skye.launch.py \
-  leader_device:=device_a follower_profile:=thor side:=dual \
-  robot_ip:=ROBOT_IP connect_on_startup:=true
+  leader_device:=device_a \
+  follower_profile:=thor \
+  side:=dual \
+  robot_ip:=ROBOT_IP \
+  connect_on_startup:=true
 ```
 
 将 `ROBOT_IP` 替换为实际 IPv4 地址。`side` 只选择主臂节点；天机 SDK 驱动仍管理两条从臂。`connect_on_startup=false` 仅禁止从臂连接，主臂仍会打开串口，不能把它当成仿真开关。
@@ -34,15 +39,25 @@ Device A＋Orin 保留 Device A 的主臂参数，另行提供这对设备的映
 
 ```bash
 ros2 launch teleop_bringup factr_skye.launch.py \
-  leader_device:=device_a follower_profile:=orin side:=dual \
+  leader_device:=device_a \
+  follower_profile:=orin \
+  side:=dual \
   pairing_config:=/absolute/path/device_a_skye_orin.yaml \
-  robot_ip:=ROBOT_IP connect_on_startup:=true
+  robot_ip:=ROBOT_IP \
+  connect_on_startup:=true
 ```
 
 上面的映射路径需要替换为实际完成标定的文件。仓库目前只提供
 `device_a_skye_thor.yaml`、`device_b_skye_orin.yaml` 两份组合映射。
 显式 `pairing_config` 优先，否则按设备组合查找默认文件；缺少映射时拒绝启动。
 旧组合参数 `hardware_profile` 和旧主臂参数 `robot_profile` 不再使用。
+
+在发命令的 Bash 终端中，`source install/setup.bash` 会自动加载同步反馈
+包装函数，无需额外 source 脚本。设置与 launch 一致的侧别：
+
+```bash
+export SIDE=dual  # 单侧启动时改为 left 或 right
+```
 
 模式请求沿用原流程：
 
@@ -52,6 +67,15 @@ ros2 topic pub --once /mode/switch_sync std_msgs/msg/String '{data: switch_sync}
 ros2 topic pub --once /mode/switch_teleop std_msgs/msg/String '{data: switch_teleop}'
 ros2 topic pub --once /mode/switch_stop std_msgs/msg/String '{data: switch_stop}'
 ```
+
+同步命令会在当前终端持续显示预检查、逐轴位置/速度超限详情、达标轴数、
+连续稳定时间和最终结果。双臂模式等待左右两侧都返回结果；全部 `SYNCED`
+后退出码为 0，失败、停止或超时为非零。Ctrl+C 仅退出显示，不停止主臂；
+停止仍发送 `/mode/switch_stop`。未找到所选侧反馈发布者时不会发送同步请求。
+`SIDE` 只选择监听侧别，`/mode/switch_sync` 仍会广播给所有已启动的主臂节点。
+其他 `ros2` 命令保持原行为。需要绕过包装函数时可使用 `command ros2 ...`，
+此时同步命令只有原生发布输出。更新后需重新构建 `factr_leader` 并重新
+source `install/setup.bash`，已有终端才会加载新的 hook。
 
 `/mode/switch_stop` 停主臂，从臂沿用超时保持。需要直接停止从臂时，调用并检查服务响应：
 

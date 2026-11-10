@@ -66,6 +66,7 @@ colcon test-result --verbose
 
 ## 使用与后续开发
 
+- [Device A＋Thor 操作清单](docs/device_a_thor_checklist.md)：四阶段真机基线验收及停止、恢复命令。
 - [主臂配置和操作](docs/leader_setup.md)：硬件参数、同步、遥操、停止。
 - [架构及接口](docs/architecture.md)：映射执行位置、参数归属和话题。
 - [新增机器人](docs/robot_adaptation.md)：千寻、珞石或其他主臂的接入步骤。
