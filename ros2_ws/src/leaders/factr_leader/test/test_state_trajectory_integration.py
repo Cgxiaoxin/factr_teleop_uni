@@ -110,7 +110,7 @@ def rig(request, monkeypatch):
         Ruckig=create_backend, InputParameter=FakeInput,
         OutputParameter=FakeOutput, Result=FakeResult,
     ))
-    config = load_config(Path(__file__).parents[1] / "config" /
+    config = load_config(Path(__file__).parents[1] / "config/device_a" /
                          f"grav_comp_m6_{request.param}.yaml")
     clock = FakeClock()
     hardware = CountingHardware()
