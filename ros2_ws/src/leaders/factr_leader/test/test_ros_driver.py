@@ -1279,7 +1279,7 @@ def test_teleop_recorder_over_ros_keeps_command_applied_feedback_and_stop_tail(m
     applied = node.create_publisher(JointState, "/follower/left/action_applied", module.state_qos())
     node.create_subscription(JointState, "/leader/left/command", applied.publish, module.command_qos())
     output = tmp_path / "teleop.json"
-    driver_config = Path(__file__).parents[3] / "followers/skye_robot_driver/config/skye_robot.yaml"
+    driver_config = Path(__file__).parent / "fixtures/follower_snapshot.yaml"
     command = ["/usr/bin/python3", "-m", "factr_leader.teleop_trial", "--side", "left",
                "--config", node.get_parameter("config_path").value,
                "--driver-config", str(driver_config), "--output", str(output),

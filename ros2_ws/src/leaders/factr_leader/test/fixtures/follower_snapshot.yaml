@@ -1,0 +1,6 @@
+# Snapshot-only metadata for teleop_trial recording tests (not a live driver config).
+wbc_robot_bridge:
+  ros__parameters:
+    connect_on_startup: false
+    servoing_mode: position
+    command_timeout_s: 0.5

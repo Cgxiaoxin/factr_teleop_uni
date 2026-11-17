@@ -20,6 +20,3 @@ __pycache__/
 .env
 .env.*
 !.env.example
-# Vendor SDK payload is local-only until redistribution terms are established.
-/third_party/gento_sdk/include/
-/third_party/gento_sdk/lib/**/*.so*

@@ -1,6 +1,6 @@
 # 架构和接口
 
-本次有六个功能包：`factr_leader`、`factr_leader_description`、`skye_robot_driver`、`skye_robot_description`、`teleop_mapping`、`teleop_bringup`。
+本分支功能包：`factr_leader`、`factr_leader_description`、`wbc_robot_bridge`、`skye_robot_description`、`teleop_mapping`、`teleop_bringup`，以及可选 `hitl_dagger`。进程内 Gento SDK 驱动已移除。
 
 ## 职责和数据流
 
@@ -8,13 +8,13 @@
 主臂舵机 ←→ factr_leader
                 │ 主臂逻辑关节位置
                 ↓
-        skye_robot_driver → 调用 teleop_mapping 的 C++ 库 → 天机 SDK → 从臂
-                │ 从臂原生关节反馈
+        wbc_robot_bridge → teleop_mapping → /control/joint_command → WBC PNC → 从臂
+                │ /joint_states → /follower/{side}/joint_states
                 ↓
-        factr_leader → 调用 teleop_mapping 的 Python 逆映射 → 主臂同步目标
+        factr_leader → teleop_mapping Python 逆映射 → 主臂同步目标
 ```
 
-`teleop_mapping` 是库包，不是额外转发节点。它不连接设备、不自行发布命令。原有映射公式移出天机 SDK 核心，驱动仍负责每侧参考姿态、消息接收、超时保持和最终硬件限位。这个安排保留了原有会话行为，也避免增加一跳通信。
+`teleop_mapping` 是库包，不是额外转发节点。bridge 负责相对/绝对入口、命名转换与 WBC 服务；硬件限位与控制模式由 WBC 侧保证。
 
 主臂物理舵机方向由 `dynamixel.joint_signs` 处理；主臂与从臂之间的方向由组合配置处理，两者不是同一层参数。
 
@@ -33,15 +33,13 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
 | 位置 | 内容 |
 |---|---|
 | `factr_leader/config/{device_a,device_b}` | 按实物主手分组的舵机、串口、主臂模型、补偿、主臂限位、轨迹及反馈超时 |
-| `skye_robot_driver/config` | SDK 通信、从臂硬件限位、控制模式、夹爪、命令超时 |
-| `teleop_bringup/config/factr_skye` | 主从顺序、方向、偏移、相对映射选项和同步标定 |
+| `wbc_robot_bridge/config` | WBC 模式、超时、夹爪阈值、默认关节限位 |
+| `teleop_bringup/config/factr_wbc` | 主从顺序、方向、偏移与同步标定 |
 | `teleop_bringup/config/fastrtps_teleop.xml` | 整套系统使用的 DDS 配置，尊重已设置的环境变量 |
 
-主臂单独启动和组合启动均使用 `leader_device=device_a|device_b` 选择实物主手，默认 Device A。组合启动另外使用 `follower_profile=thor|orin` 选择天机从臂控制器配置，默认 Thor。两个选择互相独立。
+主臂单独启动和组合启动均使用 `leader_device=device_a|device_b` 选择实物主手，默认 Device A。
 
-主臂文件覆盖参数为 `left_config/right_config`。组合映射优先使用显式 `pairing_config`，否则读取 `teleop_bringup/config/factr_skye/{leader_device}_skye_{follower_profile}.yaml`。已提供 Device A＋Thor、Device B＋Orin 两份历史映射；Device A＋Orin 等其他组合需要显式提供已标定的映射，缺少文件时在启动节点前报错。不能仅凭控制器类型选取另一套主手的映射。
-
-原主臂 `robot_profile` 和组合启动 `hardware_profile` 参数已替换，不保留别名。天机驱动单独启动的 `hardware_profile` 仅选择从臂配置，保持原接口。
+主臂文件覆盖参数为 `left_config/right_config`。组合映射优先使用显式 `pairing_config`，否则读取 `teleop_bringup/config/factr_wbc/{leader_device}_wbc_thor.yaml`。缺少文件时在启动节点前报错。
 
 ## 组合启动的话题
 
@@ -93,13 +91,6 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
 │       ├── validation.md                  # 迁移范围与验证记录
 │       └── dagger_port.md                 # HITL DAgger 迁入说明
 ├── third_party/
-│   └── gento_sdk/                         # 天机厂商 SDK
-│       ├── README.md
-│       ├── VERSION
-│       ├── include/                       # 本地 SDK 头文件，不提交 Git
-│       └── lib/
-│           ├── x86_64/                    # 本地动态库，不提交 Git
-│           └── aarch64/                   # 当前只有说明文件，需另行提供库
 └── ros2_ws/
     ├── src/
     │   ├── leaders/
@@ -142,20 +133,7 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
     │   │           ├── left/
     │   │           └── right/
     │   ├── followers/
-    │   │   ├── skye_robot_driver/         # 天机从臂驱动包
-    │   │   │   ├── package.xml
-    │   │   │   ├── CMakeLists.txt
-    │   │   │   ├── include/skye_robot_driver/
-    │   │   │   ├── src/                   # SDK 封装、ROS 节点与夹爪控制
-    │   │   │   ├── srv/                   # 控制模式和运动速率服务
-    │   │   │   ├── config/
-    │   │   │   │   ├── skye_robot.yaml     # 从臂驱动基础参数
-    │   │   │   │   └── profiles/
-    │   │   │   │       ├── thor.yaml       # 从臂硬件配置
-    │   │   │   │       └── orin.yaml
-    │   │   │   ├── launch/
-    │   │   │   │   └── skye_robot_driver.launch.py
-    │   │   │   └── test/
+    │   │   ├── wbc_robot_bridge/          # WBC /control bridge
     │   │   └── skye_robot_description/
     │   │       ├── package.xml
     │   │       ├── CMakeLists.txt
@@ -171,16 +149,18 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
     │   │   │   ├── __init__.py
     │   │   │   └── joint_mapping.py        # 绝对标定及同步逆映射
     │   │   └── test/                       # C++ 和 Python 测试
+    │   ├── teleop_hitl/
+    │   │   └── hitl_dagger/                # 可选 HITL 仲裁
     │   └── teleop_bringup/                 # 整套系统的配置与启动包
     │       ├── package.xml
     │       ├── CMakeLists.txt
     │       ├── launch/
-    │       │   └── factr_skye.launch.py
+    │       │   └── factr_wbc.launch.py
     │       ├── config/
     │       │   ├── fastrtps_teleop.xml      # 共用 DDS 配置
-    │       │   └── factr_skye/
-    │       │       ├── device_a_skye_thor.yaml
-    │       │       └── device_b_skye_orin.yaml
+    │       │   └── factr_wbc/
+    │       │       ├── device_a_wbc_thor.yaml
+    │       │       └── device_b_wbc_thor.yaml
     │       └── test/
     ├── build/                             # 构建生成，不提交 Git
     ├── install/                           # 构建生成，不提交 Git
@@ -214,7 +194,7 @@ ros2_ws/src/
         └── <leader>_<follower>/
 ```
 
-`<leader>` 和 `<follower>` 是占位符，实际使用时替换为主臂和从臂的名称。例如，`<leader>` 为 `factr` 时，主臂包名为 `factr_leader` 和 `factr_leader_description`；搭配 `skye` 从臂时，组合启动文件为 `factr_skye.launch.py`，组合配置目录为 `factr_skye/`。
+`<leader>` 和 `<follower>` 是占位符。当前 FACTR＋WBC 组合启动为 `factr_wbc.launch.py`，配置目录为 `factr_wbc/`。
 
 新增从臂时，主要增加对应驱动、模型以及组合配置；映射方式适用时复用 `teleop_mapping`。若厂商已经提供可直接使用的模型包，可以声明依赖，不必重复复制资源。
 

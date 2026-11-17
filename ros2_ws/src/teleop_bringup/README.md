@@ -1,26 +1,12 @@
 # teleop_bringup
 
-`factr_skye.launch.py` composes the current FACTR leader and Skye driver.
-`config/factr_skye/{device_a_skye_thor,device_b_skye_orin}.yaml` owns command mapping and synchronization
-calibration, not motor calibration or vendor communication settings.
-`leader_device=device_a|device_b` selects the physical leader configuration;
-`follower_profile=thor|orin` independently selects the Skye controller configuration.
-The defaults are Device A and Thor. Without `pairing_config`, the launch loads
-`config/factr_skye/{leader_device}_skye_{follower_profile}.yaml`.
-Other combinations, including Device A with Orin, require an explicit calibrated
-`pairing_config`; a missing file fails before any nodes are started.
-Packaged Device A/B configurations include their physical USB serial paths.
-Use `left_config`, `right_config`, and `pairing_config` for custom overrides.
-Both devices retain their existing trajectory limits; verify them on the actual hardware.
+`factr_wbc.launch.py` composes the FACTR leader with `wbc_robot_bridge`.
+Pairing YAML under `config/factr_wbc/` owns command mapping and synchronization
+calibration (`leader_device=device_a|device_b`). Missing pairing fails before
+any nodes start.
 
-The former combined `hardware_profile` argument has been replaced by these two
-arguments; there is no legacy alias.
+`connect_on_startup=false` only skips WBC `switch_control_mode`; leader serial
+ports still open. Use `--show-args` or the launch tests for hardware-free checks.
 
-Launching opens the requested leader serial ports. `connect_on_startup=false`
-only disables follower connection; it is not a whole-system simulation switch.
-Use `--show-args` or the tests for hardware-free inspection.
-
-`side` selects leader nodes only. The existing Skye SDK driver manages both
-follower arms, even when a single leader is selected.
-
-Spirit and Rokae packages and pairings have not been implemented.
+The legacy SDK path (`factr_skye` / `skye_robot_driver`) was removed from this
+branch; see `Skye_ROS_Bridge` or git history if needed.

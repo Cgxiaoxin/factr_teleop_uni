@@ -3,6 +3,7 @@
 HITL DAgger arbiter ported from `Skye_ROS_Bridge/skye_hitl_dagger` for
 `factr_teleop_gento`. Topics target `wbc_robot_bridge` contracts (see
 `docs/wbc_bridge.md` and `docs/design/dagger_port.md`).
+Package path: `ros2_ws/src/teleop_hitl/hitl_dagger`.
 
 | Legacy | This package |
 |---|---|

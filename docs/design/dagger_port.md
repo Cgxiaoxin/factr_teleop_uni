@@ -1,7 +1,7 @@
 # HITL DAgger 迁入状态
 
 权威设计仍见 `Skye_ROS_Bridge/docs/HITL_DAgger_集成方案.md`。
-本分支已迁入包 [`hitl_dagger`](../ros2_ws/src/hitl_dagger)，话题已对到 `wbc_robot_bridge`。
+本分支已迁入包 [`hitl_dagger`](../../ros2_ws/src/teleop_hitl/hitl_dagger)，话题已对到 `wbc_robot_bridge`。
 
 ## 拓扑
 

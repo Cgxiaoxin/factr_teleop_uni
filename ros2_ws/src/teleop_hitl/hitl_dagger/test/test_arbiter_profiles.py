@@ -5,7 +5,8 @@ from pathlib import Path
 import yaml
 
 HITL_ROOT = Path(__file__).resolve().parents[1]
-PAIRING_ROOT = HITL_ROOT.parent / "teleop_bringup" / "config" / "factr_wbc"
+# hitl_dagger → teleop_hitl → src
+PAIRING_ROOT = HITL_ROOT.parent.parent / "teleop_bringup" / "config" / "factr_wbc"
 
 
 def _arm_signs(document, node_name, side):

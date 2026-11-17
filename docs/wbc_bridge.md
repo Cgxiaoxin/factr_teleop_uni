@@ -1,6 +1,6 @@
 # FACTR ↔ WBC Bridge
 
-分支 `factr_teleop_gento`：用 `wbc_robot_bridge` 对接运控基座（WBC）`/control`，替代直连 Gento SDK 的 `skye_robot_driver`。旧 SDK 驱动保留对照，不删除。
+分支 `factr_teleop_gento`：用 `wbc_robot_bridge` 对接运控基座（WBC）`/control`。本分支已移除进程内 `skye_robot_driver` / Gento SDK；控制器由 Thor 上 WBC PNC 独占。
 
 ## 部署 A
 
@@ -92,7 +92,6 @@ ros2 launch teleop_bringup factr_wbc.launch.py \
 包 `hitl_dagger` 已从 Skye 仓迁入并完成话题重命名；联调步骤见 [design/dagger_port.md](design/dagger_port.md)。
 真机联调清单见 [hw_smoke_checklist.md](hw_smoke_checklist.md)。
 
-## 还要不要 `skye_robot_driver`？
+## SDK driver
 
-**WBC 路径不需要。** 旧驱动通过 Gento SDK 独占控制器；现在控制器由 Thor 上常驻的 WBC PNC 占用，本仓只需 `wbc_robot_bridge` 作为 ROS 客户端发 `/control/joint_command`。  
-`skye_robot_driver` 仅保留作 SDK 对照/回退；日常 `factr_wbc.launch.py` 不会启动它。不同时开 SDK 驱动与 WBC，避免双占控制器。
+本分支不再包含 `skye_robot_driver` 与 `third_party/gento_sdk`。需要旧直连路径时，使用 `Skye_ROS_Bridge` 或本仓 git 历史。

@@ -1,4 +1,4 @@
-# Must match skye_robot_driver/config/profiles/thor.yaml joint_signs/offsets.
+# Must match teleop_bringup/config/factr_wbc/device_a_wbc_thor.yaml joint_signs.
 # Used by control_arbiter for follower→abs inverse mapping only (7-DoF arms).
 #
 # Sync settle tolerances (position/velocity/ki) live in skye_factr_teleop

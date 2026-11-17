@@ -1,4 +1,4 @@
-# Must match skye_robot_driver/config/profiles/orin.yaml joint_signs/offsets.
+# Align with the calibrated factr_wbc pairing for this machine when used.
 # Right wrist J6/J7 signs differ from Thor — wrong profile → abs flyaway.
 #
 # Sync settle tolerances: skye_factr_teleop config (orin/)grav_comp_m6_*.yaml

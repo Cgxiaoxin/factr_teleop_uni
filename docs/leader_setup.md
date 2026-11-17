@@ -1,6 +1,6 @@
 # 主臂配置和使用
 
-Device A＋Thor 的现场操作顺序见[Device A＋Thor 操作清单](device_a_thor_checklist.md)。
+WBC 路径现场操作见 [WBC 联调清单](hw_smoke_checklist.md)。旧 SDK 直连清单已归档为 [design/device_a_thor_checklist_sdk.md](design/device_a_thor_checklist_sdk.md)。
 
 硬件沿用原 M6 主臂：ID 1–7 为臂关节，ID 8 为夹爪；Dynamixel 总线、型号、方向、偏移、限位和补偿值均在主臂 YAML 中。
 
@@ -18,39 +18,21 @@ Device A＋Thor 的现场操作顺序见[Device A＋Thor 操作清单](device_a_
 
 现有 gravity/limit/friction 专用 launch 及控制核心中的受限测试模式保留。历史自动化清单、试验记录和专项记录器未迁入；新项目不沿用原项目的验收通过声明。
 
-## 组合启动
+## 组合启动（WBC）
 
-先构建并 source 工作空间。在操作环境就绪后，用真实 IP 和已标定的 YAML 启动：
-
-```bash
-ros2 launch teleop_bringup factr_skye.launch.py \
-  leader_device:=device_a \
-  follower_profile:=thor \
-  side:=dual \
-  robot_ip:=ROBOT_IP \
-  connect_on_startup:=true
-```
-
-将 `ROBOT_IP` 替换为实际 IPv4 地址。`side` 只选择主臂节点；天机 SDK 驱动仍管理两条从臂。`connect_on_startup=false` 仅禁止从臂连接，主臂仍会打开串口，不能把它当成仿真开关。
-
-Device B＋Orin 使用 `leader_device:=device_b follower_profile:=orin`，自动加载 Device B 的左右主臂配置。
-
-Device A＋Orin 保留 Device A 的主臂参数，另行提供这对设备的映射文件：
+先构建并 source 本仓与 WBC install。Thor 上 WBC `/control` 须为 active：
 
 ```bash
-ros2 launch teleop_bringup factr_skye.launch.py \
+ros2 launch teleop_bringup factr_wbc.launch.py \
   leader_device:=device_a \
-  follower_profile:=orin \
   side:=dual \
-  pairing_config:=/absolute/path/device_a_skye_orin.yaml \
-  robot_ip:=ROBOT_IP \
-  connect_on_startup:=true
+  connect_on_startup:=true \
+  servoing_mode:=position
 ```
 
-上面的映射路径需要替换为实际完成标定的文件。仓库目前只提供
-`device_a_skye_thor.yaml`、`device_b_skye_orin.yaml` 两份组合映射。
-显式 `pairing_config` 优先，否则按设备组合查找默认文件；缺少映射时拒绝启动。
-旧组合参数 `hardware_profile` 和旧主臂参数 `robot_profile` 不再使用。
+`side` 只选择主臂节点；从臂由 WBC 管理双臂。`connect_on_startup=false` 只跳过 bridge 的模式切换，主臂仍会打开串口。
+
+Device B 使用 `leader_device:=device_b`（默认加载 `device_b_wbc_thor.yaml`）。其他组合用显式 `pairing_config`；缺少文件时拒绝启动。
 
 在发命令的 Bash 终端中，`source install/setup.bash` 会自动加载同步反馈
 包装函数，无需额外 source 脚本。设置与 launch 一致的侧别：
