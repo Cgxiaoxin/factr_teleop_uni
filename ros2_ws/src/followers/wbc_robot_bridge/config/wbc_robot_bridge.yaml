@@ -1,0 +1,15 @@
+wbc_robot_bridge:
+  ros__parameters:
+    connect_on_startup: false
+    servoing_mode: position
+    rt_group: AB
+    teleop_mapping_mode: relative
+    enable_gripper: true
+    gripper_closed_threshold: 0.5
+    max_delta_per_cycle: 0.2
+    command_timeout_s: 0.5
+    publish_rate_hz: 250.0
+    left_joint_min: [-2.97, -2.09, -2.97, -2.09, -2.97, -1.57, -1.57]
+    left_joint_max: [2.97, 2.09, 2.97, 2.09, 2.97, 1.57, 1.57]
+    right_joint_min: [-2.97, -2.09, -2.97, -2.09, -2.97, -1.57, -1.57]
+    right_joint_max: [2.97, 2.09, 2.97, 2.09, 2.97, 1.57, 1.57]
