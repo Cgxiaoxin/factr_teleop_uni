@@ -19,4 +19,4 @@ FACTR 上游地址由原包记录为 https://github.com/JasonJZLiu/FACTR_Teleop 
 
 原仓库 MIT 许可证全文及版权声明分别保留在 [teleop_mapping/LICENSE.upstream-MIT](ros2_ws/src/teleop_mapping/LICENSE.upstream-MIT) 和 [skye_robot_driver/LICENSE.upstream-MIT](ros2_ws/src/followers/skye_robot_driver/LICENSE.upstream-MIT) 中。新编写的组合启动、Python 同步转换及文档采用 Apache-2.0。安装在系统中的 ROS、Pinocchio、Ruckig、Dynamixel SDK 等依赖不作为本仓库源代码再分发。
 
-具体改动和删减范围见 `docs/validation.md`。
+具体改动和删减范围见 `docs/design/validation.md`。

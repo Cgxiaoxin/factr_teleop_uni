@@ -1,0 +1,21 @@
+# 文档索引
+
+## 日常使用（本目录）
+
+| 文档 | 用途 |
+|---|---|
+| [wbc_bridge.md](wbc_bridge.md) | WBC 运控路径：部署、话题、构建启动 |
+| [hw_smoke_checklist.md](hw_smoke_checklist.md) | Device A＋Thor WBC 联调步骤 |
+| [leader_setup.md](leader_setup.md) | 主臂配置、同步、遥操、停止 |
+| [device_a_thor_checklist.md](device_a_thor_checklist.md) | Device A＋Thor（SDK 旧路径）现场清单 |
+| [architecture.md](architecture.md) | 包职责、数据流、话题与配置归属 |
+| [robot_adaptation.md](robot_adaptation.md) | 新增主臂/从臂的接入步骤 |
+
+## 设计 / 迁移（较少日常翻阅）
+
+见 [design/](design/)：
+
+| 文档 | 用途 |
+|---|---|
+| [design/validation.md](design/validation.md) | 从 Skye_ROS_Bridge 迁入范围与离线验证记录 |
+| [design/dagger_port.md](design/dagger_port.md) | HITL DAgger 迁入状态与现场剩余项 |

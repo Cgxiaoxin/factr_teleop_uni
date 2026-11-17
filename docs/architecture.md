@@ -88,7 +88,10 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
 │   ├── architecture.md                    # 本文：架构、接口和目录
 │   ├── leader_setup.md                    # 主臂配置与操作
 │   ├── robot_adaptation.md                # 新增主臂或从臂的方法
-│   └── validation.md                      # 迁移范围与验证记录
+│   ├── wbc_bridge.md                      # WBC 运控路径
+│   └── design/
+│       ├── validation.md                  # 迁移范围与验证记录
+│       └── dagger_port.md                 # HITL DAgger 迁入说明
 ├── third_party/
 │   └── gento_sdk/                         # 天机厂商 SDK
 │       ├── README.md
@@ -236,4 +239,4 @@ ros2_ws/src/
 4. 迁入必要的天机驱动，提取映射算法，建立组合配置与启动入口。
 5. 完成构建、相关测试、文档与首次本地提交。
 
-迁移后的配置又按实物主手 `device_a/device_b` 与从臂 `thor/orin` 分别整理，本文目录树反映这一当前结构。详细迁移范围及验证结果见[迁移与验证记录](validation.md)，后续接入方法见[新增机器人说明](robot_adaptation.md)。软件验证不代表已完成千寻、珞石适配或真机验收。
+迁移后的配置又按实物主手 `device_a/device_b` 与从臂 `thor/orin` 分别整理，本文目录树反映这一当前结构。详细迁移范围及验证结果见[迁移与验证记录](design/validation.md)，后续接入方法见[新增机器人说明](robot_adaptation.md)。软件验证不代表已完成千寻、珞石适配或真机验收。

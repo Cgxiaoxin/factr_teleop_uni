@@ -2,23 +2,26 @@
 
 基于 FACTR 控制思路的独立 ROS 2 遥操作项目。将主臂、从臂、运动映射和组合启动分开，便于后续接入不同机器人。本项目不是 FACTR 上游官方仓库。
 
-当前代码支持范围：FACTR M6 主臂，以及从原项目迁入的天机 Skye/Gento 双臂与 DM4310／Robotiq 夹爪。千寻和珞石尚未实现。软件迁移与真机验收分开记录，迁移结果见 [验证记录](docs/validation.md)。
+当前代码支持范围：FACTR M6 主臂；从臂推荐对接 WBC 运控基座（`wbc_robot_bridge`，分支 `factr_teleop_gento`）；直连 SDK 的 `skye_robot_driver` 仅作对照保留。HITL DAgger 见 `hitl_dagger`。千寻和珞石尚未实现。文档索引见 [docs/](docs/README.md)；WBC 路径见 [WBC Bridge](docs/wbc_bridge.md)。
 
 ## 目录
 
 ```text
-docs/                               使用、架构、扩展及验证说明
-third_party/gento_sdk/               天机 SDK；头文件和库仅保留在本地
+docs/                               日常使用文档（索引见 docs/README.md）
+docs/design/                         迁移记录、Dagger 设计等较少翻阅文档
+third_party/gento_sdk/               天机 SDK；仅 SDK 对照路径需要；WBC 路径可不装
 ros2_ws/src/
   leaders/factr_leader/              主臂控制、标定检查和诊断
   leaders/factr_leader_description/  主臂模型
-  followers/skye_robot_driver/       天机 SDK 驱动和夹爪
+  followers/wbc_robot_bridge/        WBC /control 从臂 bridge（推荐路径）
+  followers/skye_robot_driver/       天机 SDK 驱动（对照/回退；WBC 路径不启动）
   followers/skye_robot_description/  天机从臂模型
+  hitl_dagger/                       HITL DAgger 仲裁（可选；话题已对 WBC bridge）
   teleop_mapping/                    独立映射库，含 C++ 和 Python 接口
   teleop_bringup/                    组合配置和系统启动
 ```
 
-`leaders` 和 `followers` 是分组目录；其下的目录才是 ROS 功能包。项目只有以上六个包。
+`leaders` 和 `followers` 是分组目录；其下带 `package.xml` 的目录才是 ROS 功能包。WBC 日常路径最小集合：`factr_leader*` + `wbc_robot_bridge` + `teleop_mapping` + `teleop_bringup`（外加已 source 的 WBC `robot_msgs`）。
 
 ## 环境与构建
 
@@ -32,9 +35,11 @@ source /opt/ros/humble/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
 ```
 
-完整构建需要天机 SDK 头文件和当前 CPU 架构的 `libGentoSDK.so`。本地已复制 x86_64 版本；从 GitLab 克隆的项目不包含 SDK 载荷，按 [SDK 说明](third_party/gento_sdk/README.md) 自行放入。
+WBC bridge 路径需先 source WBC 工作区以获得 `robot_msgs`（本机示例 `/data/coding/tianji/wbc/install`）。完整 SDK 路径仍需要天机 SDK 头文件和当前 CPU 架构的 `libGentoSDK.so`；从 GitLab 克隆的项目不包含 SDK 载荷，按 [SDK 说明](third_party/gento_sdk/README.md) 自行放入。
 
 ```bash
+source /opt/ros/humble/setup.bash
+source /data/coding/tianji/wbc/install/setup.bash   # WBC bridge / hitl 需要
 colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
 source install/setup.bash
 ```
@@ -46,6 +51,12 @@ SDK 位于其他目录时，在构建命令中追加 `-DGENTO_SDK_ROOT=/实际�
 colcon build --symlink-install --packages-up-to factr_leader
 ```
 
+只构建 WBC 遥操路径（不编译 `skye_robot_driver`）：
+
+```bash
+colcon build --symlink-install --packages-up-to teleop_bringup hitl_dagger
+```
+
 ## 查看入口与测试
 
 以下命令只查看启动参数，不启动硬件：
@@ -53,6 +64,7 @@ colcon build --symlink-install --packages-up-to factr_leader
 ```bash
 ros2 launch factr_leader start_teleop_m6_dual.launch.py --show-args
 ros2 launch teleop_bringup factr_skye.launch.py --show-args
+ros2 launch teleop_bringup factr_wbc.launch.py --show-args
 ```
 
 运行迁入的硬件模拟测试、映射测试和启动配置测试：
@@ -66,11 +78,11 @@ colcon test-result --verbose
 
 ## 使用与后续开发
 
-- [Device A＋Thor 操作清单](docs/device_a_thor_checklist.md)：四阶段真机基线验收及停止、恢复命令。
-- [主臂配置和操作](docs/leader_setup.md)：硬件参数、同步、遥操、停止。
-- [架构及接口](docs/architecture.md)：映射执行位置、参数归属和话题。
-- [新增机器人](docs/robot_adaptation.md)：千寻、珞石或其他主臂的接入步骤。
-- [迁移与验证记录](docs/validation.md)：保留项、删减项和验证边界。
+- [文档索引](docs/README.md)
+- [WBC Bridge](docs/wbc_bridge.md) · [WBC 联调清单](docs/hw_smoke_checklist.md)
+- [主臂配置](docs/leader_setup.md) · [架构接口](docs/architecture.md) · [新增机器人](docs/robot_adaptation.md)
+- [Device A＋Thor SDK 清单](docs/device_a_thor_checklist.md)（旧路径）
+- 设计类：[迁移验证](docs/design/validation.md) · [Dagger 迁入](docs/design/dagger_port.md)
 
 各主臂配置中的数值来自原设备调试，不能视作新设备通用标定。`factr_leader/config/device_a/` 和 `device_b/` 已包含对应实物的完整串口路径及控制参数，随 Git 维护；选择 `leader_device` 即可加载。天机网络地址通过启动参数显式指定。
 
