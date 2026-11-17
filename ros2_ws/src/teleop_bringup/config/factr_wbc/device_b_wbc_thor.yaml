@@ -1,0 +1,20 @@
+# Device B + WBC on Thor. Replace signs/offsets after calibration; identity is a starting point.
+wbc_robot_bridge:
+  ros__parameters:
+    left_joint_order: [0, 1, 2, 3, 4, 5, 6]
+    right_joint_order: [0, 1, 2, 3, 4, 5, 6]
+    left_joint_signs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    right_joint_signs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    left_joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    right_joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+    teleop_mapping_mode: relative
+factr_leader_left:
+  ros__parameters:
+    sync_joint_order: [0, 1, 2, 3, 4, 5, 6]
+    sync_joint_signs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    sync_joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+factr_leader_right:
+  ros__parameters:
+    sync_joint_order: [0, 1, 2, 3, 4, 5, 6]
+    sync_joint_signs: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    sync_joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
