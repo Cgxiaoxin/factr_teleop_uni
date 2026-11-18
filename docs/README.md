@@ -5,6 +5,7 @@
 | 文档 | 用途 |
 |---|---|
 | [运控wbc_teleop.md](运控wbc_teleop.md) | **真机遥操启动步骤**（Device A＋Thor，含对时） |
+| [运控wbc_teleop_dual.md](运控wbc_teleop_dual.md) | 双臂遥操速查命令 |
 | [wbc_bridge.md](wbc_bridge.md) | WBC 运控路径：部署、话题、构建启动 |
 | [hw_smoke_checklist.md](hw_smoke_checklist.md) | Device A＋Thor WBC 联调步骤 |
 | [leader_setup.md](leader_setup.md) | 主臂配置、同步、遥操、停止 |
