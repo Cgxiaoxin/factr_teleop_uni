@@ -1,9 +1,11 @@
 """Compose FACTR M6 leaders with the WBC follower bridge; no robot auto-discovery."""
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction, SetEnvironmentVariable
 from launch.substitutions import LaunchConfiguration
@@ -12,6 +14,25 @@ from launch_ros.actions import Node
 from factr_leader.config import load_config
 from teleop_mapping import JointMapping
 import yaml
+
+
+def _sync_remote_clock(host: str, max_skew: str) -> None:
+    """Best-effort wall-clock align with follower host before starting nodes."""
+    script = Path(get_package_prefix("teleop_bringup")) / "lib/teleop_bringup/sync_remote_clock.py"
+    if not script.is_file():
+        # Source-tree / unset install fallback
+        script = Path(__file__).resolve().parents[1] / "scripts/sync_remote_clock.py"
+    cmd = [
+        sys.executable,
+        str(script),
+        "--host",
+        host,
+        "--max-skew",
+        max_skew,
+        "--warn-only",
+    ]
+    print(f"[factr_wbc] syncing remote clock via: {' '.join(cmd)}", flush=True)
+    subprocess.run(cmd, check=False)
 
 
 def _setup(context):
@@ -54,6 +75,9 @@ def _setup(context):
         configs.append((side, str(config)))
 
     actions = []
+    if arg("sync_remote_clock") == "true":
+        _sync_remote_clock(arg("remote_clock_host"), arg("remote_clock_max_skew"))
+
     if not os.environ.get("FASTRTPS_DEFAULT_PROFILES_FILE"):
         actions.append(
             SetEnvironmentVariable(
@@ -144,5 +168,21 @@ def generate_launch_description():
             "sync_diagnostics", default_value="false", choices=["true", "false"]
         ),
         DeclareLaunchArgument("temperature_publish_rate_hz", default_value="1.0"),
+        DeclareLaunchArgument(
+            "sync_remote_clock",
+            default_value="true",
+            choices=["true", "false"],
+            description="Align PC wall clock with follower host before starting nodes",
+        ),
+        DeclareLaunchArgument(
+            "remote_clock_host",
+            default_value="user@6.6.7.101",
+            description="SSH target for follower/Thor clock sync",
+        ),
+        DeclareLaunchArgument(
+            "remote_clock_max_skew",
+            default_value="0.15",
+            description="Max |local-remote| seconds before correcting remote clock",
+        ),
         OpaqueFunction(function=_setup),
     ])

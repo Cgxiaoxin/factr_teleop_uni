@@ -45,6 +45,9 @@ def expand(monkeypatch, **overrides):
             "right_config": "",
             "sync_diagnostics": "false",
             "temperature_publish_rate_hz": "1.0",
+            "sync_remote_clock": "false",
+            "remote_clock_host": "user@6.6.7.101",
+            "remote_clock_max_skew": "0.05",
         }
     )
     context.launch_configurations.update(overrides)
