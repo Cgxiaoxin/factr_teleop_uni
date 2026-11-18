@@ -1,6 +1,7 @@
 # Device A + Thor WBC 联调清单（部署 A）
 
-前置：Thor 上 WBC PNC 已 active；主臂 PC 已 source ROS Humble、WBC `robot_msgs` install、本仓 `install/setup.bash`；两端相同 `ROS_DOMAIN_ID`。
+前置：Thor 上 WBC PNC 已 active；主臂 PC 已 source ROS Humble、WBC `robot_msgs` install、本仓 `install/setup.bash`；两端相同 `ROS_DOMAIN_ID`。  
+跨机时启动会默认做 `sync_remote_clock`（见 [wbc_bridge.md](wbc_bridge.md)）；若 sudo 要密码，先 `export TELEOP_REMOTE_SUDO_PASSWORD=...`。
 
 ## 0. 无硬件冒烟（本机）
 

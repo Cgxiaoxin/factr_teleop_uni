@@ -30,6 +30,26 @@ ros2 launch teleop_bringup factr_wbc.launch.py \
 
 `connect_on_startup=true` 时 bridge 会调用 `/control/switch_control_mode` 进入 `JOINT_DIRECT`。WBC Control 必须已为 **active**。
 
+## 跨机时钟（必读）
+
+WBC 在 Thor 上给 `/joint_states` 打的是 **Thor 系统时钟**；`wbc_robot_bridge` 原样转发；`factr_leader` 用 **主臂 PC 时钟** 算：
+
+```text
+age = PC_now - msg.header.stamp
+```
+
+`age` 超过 `runtime.state_timeout`（当前 device 配置 **1.5s**）会拒收从臂状态，`switch_sync` 失败。  
+这与有线 ping（~1ms）不是一回事：网络延迟很低时，**墙钟差 0.5~2s 仍会让每一帧都“过期”**。
+
+启动 `factr_wbc` / `wbc_robot_bridge` 时默认 `sync_remote_clock:=true`，会 SSH 到 `remote_clock_host`（默认 `user@6.6.7.101`）对齐远端时间，并在终端打印 `[clock-sync] ...`。手动执行：
+
+```bash
+export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 若远端 sudo 需要密码
+ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
+```
+
+无 SSH / 本机自测可 `sync_remote_clock:=false`。
+
 ## 话题与服务对照
 
 ### Bridge 对外（遥操 / 未来 arbiter）
