@@ -58,3 +58,6 @@ controller:
       sync_velocity_tolerance: [0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05]
       settle_duration: 0.25
       settle_timeout: 25.0
+runtime:
+  state_timeout: 1.5
+  future_tolerance: 0.5
