@@ -45,7 +45,7 @@ ros2 launch teleop_bringup factr_wbc.launch.py --show-args
 ```
 
 ```bash
-ROS_DOMAIN_ID=189 ROS_LOCALHOST_ONLY=1 colcon test --event-handlers console_direct+
+ROS_DOMAIN_ID=20 ROS_LOCALHOST_ONLY=1 colcon test --event-handlers console_direct+
 colcon test-result --verbose
 ```
 
