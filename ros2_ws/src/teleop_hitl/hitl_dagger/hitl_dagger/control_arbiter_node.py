@@ -27,7 +27,6 @@ from hitl_dagger.chunk_continuity import (
 )
 from hitl_dagger.control_mode import ControlArbiterLogic, ControlModeState
 from hitl_dagger.msg import ControlMode, PolicyActionChunk
-from hitl_dagger.policy_abs import follower_pose_to_leader_abs
 from hitl_dagger.sync_retry import DualArmSyncTracker, SyncRetryPolicy
 from hitl_dagger.teleop_sync import SyncPhase, TeleopHandshake
 
@@ -60,9 +59,14 @@ class ControlArbiterNode(Node):
         self.declare_parameter("chunk_start_max_jump_rad", 0.35)
         self.declare_parameter("chunk_freshness_fallback_s", 2.0)
         self.declare_parameter("feedback_stale_s", 0.2)
-        # Policy abs publish rate (AUTONOMOUS only). Teleop relative path does
-        # not use this timer. Default 30 Hz matches ACTION_HZ / chunk dt.
+        # Policy abs publish rate (AUTONOMOUS only). Used for legacy JointState
+        # streaming and gripper sampling. Default 30 Hz matches ACTION_HZ.
         self.declare_parameter("policy_abs_rate_hz", 30.0)
+        # Forward whole chunks to bridge for 125 Hz interpolation (docs path).
+        self.declare_parameter(
+            "policy_chunk_forward_topic", "/follower/policy_action_chunk")
+        # Debug/compat: stream ZOH JointState abs at policy_abs_rate_hz.
+        self.declare_parameter("policy_abs_legacy_jointstate", False)
         self.declare_parameter("gripper_rate_hz", 100.0)
         self.declare_parameter("mode_publish_hz", 5.0)
         self.declare_parameter("return_mode_command", "switch_sync")
@@ -101,6 +105,10 @@ class ControlArbiterNode(Node):
             self.get_parameter("feedback_stale_s").value)
         policy_abs_rate = max(1.0, float(
             self.get_parameter("policy_abs_rate_hz").value))
+        self._policy_chunk_topic = str(
+            self.get_parameter("policy_chunk_forward_topic").value)
+        self._legacy_abs_jointstate = bool(
+            self.get_parameter("policy_abs_legacy_jointstate").value)
         gripper_rate = max(1.0, float(
             self.get_parameter("gripper_rate_hz").value))
         mode_rate = max(0.1, float(self.get_parameter("mode_publish_hz").value))
@@ -165,12 +173,14 @@ class ControlArbiterNode(Node):
             JointState, "/leader/left/command", cmd_qos)
         self._right_rel_pub = self.create_publisher(
             JointState, "/leader/right/command", cmd_qos)
-        # AUTONOMOUS only → absolute path (follower-space policy).
-        # HANDOVER_SYNC must not stream abs (leaders sync read-only to follower).
+        # AUTONOMOUS → forward PolicyActionChunk to bridge (interpolation).
+        self._policy_chunk_pub = self.create_publisher(
+            PolicyActionChunk, self._policy_chunk_topic, cmd_qos)
+        # Legacy ZOH JointState abs (docs: /follower/*/command_absolute).
         self._left_abs_pub = self.create_publisher(
-            JointState, "/leader/left/command_abs", cmd_qos)
+            JointState, "/follower/left/command_absolute", cmd_qos)
         self._right_abs_pub = self.create_publisher(
-            JointState, "/leader/right/command_abs", cmd_qos)
+            JointState, "/follower/right/command_absolute", cmd_qos)
         self._left_gripper_pub = self.create_publisher(
             JointState, "/left_teleop_gripper/ctrl", cmd_qos)
         self._right_gripper_pub = self.create_publisher(
@@ -277,6 +287,8 @@ class ControlArbiterNode(Node):
                 msg.left_gripper, msg.right_gripper):
             self.get_logger().error("rejecting invalid policy action chunk")
             return
+        self._forward_policy_chunk(
+            msg, t0, left_joints, right_joints)
         self._return_time = None
         self._return_wall_time = None
         self._chunk_fallback_warned = False
@@ -571,15 +583,19 @@ class ControlArbiterNode(Node):
                 "relative forwarding on (driver seeds on first/cached frame)")
 
     def _joint_timer_callback(self) -> None:
-        # Sync/teleop/fault: no abs writes to /follower (leaders read follower only).
+        # Sync/teleop/fault: no abs writes (leaders read follower only).
         if not self._logic.should_publish_policy_abs():
             return
-        sampled = self._player.sample(self._now_seconds())
-        if self._return_time is not None and self._hold_target is None:
+        # After return-to-auto: stream hold pose on command_absolute so bridge
+        # clears any interpolated chunk and freezes until a fresh chunk arrives.
+        if self._return_time is not None:
+            if self._hold_target is not None:
+                self._publish_policy_abs(
+                    self._hold_target["left"], self._hold_target["right"])
             return
+        sampled = self._player.sample(self._now_seconds())
         if sampled is not None:
             self._last_target = sampled
-            self._publish_policy_abs(sampled["left"], sampled["right"])
             if sampled["holding_tail"]:
                 if not self._hold_tail_warned:
                     self.get_logger().warning(
@@ -587,7 +603,9 @@ class ControlArbiterNode(Node):
                     self._hold_tail_warned = True
             else:
                 self._hold_tail_warned = False
-        elif self._last_target is not None:
+            if self._legacy_abs_jointstate:
+                self._publish_policy_abs(sampled["left"], sampled["right"])
+        elif self._last_target is not None and self._legacy_abs_jointstate:
             self._publish_policy_abs(
                 self._last_target["left"], self._last_target["right"])
 
@@ -614,20 +632,31 @@ class ControlArbiterNode(Node):
         if self._logic.mode() == ControlModeState.HUMAN:
             publisher.publish(msg)
 
+    def _forward_policy_chunk(
+            self, src: PolicyActionChunk, t0: float,
+            left_joints: Sequence[float], right_joints: Sequence[float]) -> None:
+        """Publish follower-space chunk for bridge-side interpolation."""
+        out = PolicyActionChunk()
+        out.header.stamp.sec = int(t0)
+        out.header.stamp.nanosec = int(round((t0 - int(t0)) * 1e9))
+        if out.header.stamp.nanosec >= 1_000_000_000:
+            out.header.stamp.sec += 1
+            out.header.stamp.nanosec -= 1_000_000_000
+        out.policy_version = src.policy_version
+        out.chunk_size = src.chunk_size
+        out.dt = src.dt
+        out.left_joints = list(left_joints)
+        out.right_joints = list(right_joints)
+        out.left_gripper = list(src.left_gripper)
+        out.right_gripper = list(src.right_gripper)
+        self._policy_chunk_pub.publish(out)
+
     def _publish_policy_abs(
             self, left: Sequence[float], right: Sequence[float]) -> None:
-        """Publish follower-space targets on abs topics (inverse-signed)."""
-        try:
-            left_cmd = follower_pose_to_leader_abs(
-                left, self._left_signs, self._left_order, self._left_offsets)
-            right_cmd = follower_pose_to_leader_abs(
-                right, self._right_signs, self._right_order, self._right_offsets)
-        except ValueError as exc:
-            self.get_logger().error(f"policy abs mapping failed: {exc}")
-            return
+        """Legacy Path-B-style ZOH: follower-space → command_absolute."""
         stamp = self.get_clock().now().to_msg()
-        self._left_abs_pub.publish(self._joint_message(left_cmd, stamp))
-        self._right_abs_pub.publish(self._joint_message(right_cmd, stamp))
+        self._left_abs_pub.publish(self._joint_message(list(left), stamp))
+        self._right_abs_pub.publish(self._joint_message(list(right), stamp))
 
     def _publish_gripper(self, left: float, right: float) -> None:
         stamp = self.get_clock().now().to_msg()
