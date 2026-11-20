@@ -57,7 +57,8 @@ ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
 | 接口 | 类型 | 语义 |
 |---|---|---|
 | `/leader/{side}/command` | JointState | 相对/遥操入口：主臂逻辑关节 → 映射 → WBC |
-| `/follower/{side}/command_absolute` | JointState | 绝对入口：从臂绝对关节，**不再映射**（Dagger policy） |
+| `/follower/{side}/command_absolute` | JointState | 绝对入口（Path B）：从臂绝对关节，**不再映射**；bridge 对最新点 125 Hz ZOH 重发 |
+| `/follower/policy_action_chunk` | `hitl_dagger/PolicyActionChunk` | 绝对入口（Path A）：整段 chunk；`interpolate_action_chunk:=true` 时按 `t0+dt` 线性插值后 125 Hz 下发 |
 | `/leader/{side}/gripper_command` | JointState | 归一化开合；bridge 转 WBC 夹爪服务 |
 | `/follower/{side}/joint_states` | JointState | `l_j1..l_j7` / `r_j1..r_j7`，供主臂同步 |
 | `/follower/{side}/action_applied` | JointState | 最近一次实际下发的从臂绝对目标 |

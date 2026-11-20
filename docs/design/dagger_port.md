@@ -7,11 +7,13 @@
 
 ```text
 /skye/policy_action ──┐
-/leader/*/command ────┤→ control_arbiter → bridge 相对或绝对入口
+                      ├→ arbiter → /follower/policy_action_chunk
+/leader/*/command ────┤→ arbiter → /leader/*/command (HUMAN)
                       └→ wbc_robot_bridge → /control/joint_command
 ```
 
-- AUTONOMOUS：arbiter 写 `/follower/{side}/command_absolute`
+- AUTONOMOUS：arbiter 转发整段 `PolicyActionChunk` 到 `/follower/policy_action_chunk`；bridge 按时间线性插值并以 125 Hz 发 `/control/joint_command`（见 `docs/superpowers/specs/2026-11-20-action-chunk-interpolation-design.md`）
+- Path B / 调试：单点 `/follower/{side}/command_absolute` 仍为 ZOH；arbiter 可用 `policy_abs_legacy_jointstate:=true` 恢复 30 Hz JointState 流
 - HUMAN：arbiter 转发遥操到 `/leader/{side}/command`
 - 交接：`/follower/hold_current` ack 后再 `switch_teleop`
 - 禁止 policy/client 写 `CONTROLLER_IP` 或 Gento SDK
