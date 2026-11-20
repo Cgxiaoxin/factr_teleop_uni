@@ -58,3 +58,44 @@ def test_relative_and_absolute_emit_joint_command(ros_context):
     assert last.position[ridx] == pytest.approx(0.25, abs=1e-3)
 
     bridge.destroy_node()
+
+
+def test_active_chunk_interpolates_on_tick(ros_context):
+    """Bridge samples PreparedChunk on _tick (no ROS msg import required)."""
+    import math
+    import time
+
+    from wbc_robot_bridge.chunk_interpolator import prepare_chunk
+
+    received: list[JointCommand] = []
+    bridge = WbcRobotBridge()
+    bridge._mode_ready = True
+    bridge._interpolate_chunk = True
+    bridge._joint_cmd_pub.publish = received.append  # type: ignore[method-assign]
+
+    h = 8
+    dq = 0.05
+    left = [0.0] * (h * 7)
+    right = [0.0] * (h * 7)
+    for i in range(h):
+        left[i * 7] = i * dq
+    t0 = time.monotonic()
+    prepared = prepare_chunk(
+        left, right,
+        chunk_size=h, dt=1.0 / 30.0,
+        minimum_l=(-math.pi,) * 7, maximum_l=(math.pi,) * 7,
+        minimum_r=(-math.pi,) * 7, maximum_r=(math.pi,) * 7,
+        max_delta=0.2, t0_mono=t0,
+    )
+    assert prepared is not None
+    bridge._active_chunk = prepared
+    bridge._tick()
+    assert received
+    idx = received[-1].name.index("Joint1_L")
+    # Shortly after t0, joint1 should still be near 0 and rising on later ticks.
+    q0 = received[-1].position[idx]
+    time.sleep(1.0 / 30.0)
+    bridge._tick()
+    q1 = received[-1].position[idx]
+    assert q1 > q0
+    bridge.destroy_node()

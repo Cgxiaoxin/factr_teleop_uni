@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import math
+import time
 from typing import Sequence
 
 import rclpy
@@ -21,6 +22,7 @@ from std_srvs.srv import SetBool, Trigger
 from robot_msgs.msg import JointCommand
 from robot_msgs.srv import SwitchControlMode
 
+from wbc_robot_bridge.chunk_interpolator import PreparedChunk, prepare_chunk, sample_dual
 from wbc_robot_bridge.naming import (
     LEFT_TELEOP_JOINTS,
     RIGHT_TELEOP_JOINTS,
@@ -30,6 +32,11 @@ from wbc_robot_bridge.naming import (
     wbc_arm_positions,
 )
 from wbc_robot_bridge.relative_session import ArmSession, N
+
+try:
+    from hitl_dagger.msg import PolicyActionChunk
+except ImportError:  # pragma: no cover - optional until workspace is built
+    PolicyActionChunk = None  # type: ignore[misc, assignment]
 
 CMD_QOS = QoSProfile(
     reliability=ReliabilityPolicy.BEST_EFFORT,
@@ -68,7 +75,11 @@ class WbcRobotBridge(Node):
         self.declare_parameter("gripper_closed_threshold", 0.5)
         self.declare_parameter("max_delta_per_cycle", 0.2)
         self.declare_parameter("command_timeout_s", 0.5)
-        self.declare_parameter("publish_rate_hz", 250.0)
+        self.declare_parameter("publish_rate_hz", 125.0)
+        self.declare_parameter("interpolate_action_chunk", True)
+        self.declare_parameter(
+            "policy_chunk_topic", "/follower/policy_action_chunk"
+        )
         for side in ("left", "right"):
             self.declare_parameter(f"{side}_joint_order", list(range(N)))
             self.declare_parameter(f"{side}_joint_signs", [1.0] * N)
@@ -77,7 +88,7 @@ class WbcRobotBridge(Node):
             self.declare_parameter(f"{side}_joint_max", [math.pi] * N)
 
         mode = str(self.get_parameter("teleop_mapping_mode").value)
-        max_delta = float(self.get_parameter("max_delta_per_cycle").value)
+        self._max_delta = float(self.get_parameter("max_delta_per_cycle").value)
         self._sessions = {
             side: ArmSession(
                 order=tuple(self.get_parameter(f"{side}_joint_order").value),
@@ -86,12 +97,16 @@ class WbcRobotBridge(Node):
                 mode=mode,
                 minimum=tuple(self.get_parameter(f"{side}_joint_min").value),
                 maximum=tuple(self.get_parameter(f"{side}_joint_max").value),
-                max_delta_per_cycle=max_delta,
+                max_delta_per_cycle=self._max_delta,
             )
             for side in ("left", "right")
         }
         self._feedback: dict[str, tuple[float, ...]] = {}
         self._pending: dict[str, tuple[float, ...]] = {}
+        self._active_chunk: PreparedChunk | None = None
+        self._interpolate_chunk = bool(
+            self.get_parameter("interpolate_action_chunk").value
+        )
         self._gripper_target: dict[str, float | None] = {"left": None, "right": None}
         self._gripper_sent_closed: dict[str, bool | None] = {"left": None, "right": None}
         self._enable_gripper = bool(self.get_parameter("enable_gripper").value)
@@ -146,6 +161,26 @@ class WbcRobotBridge(Node):
                 CMD_QOS,
                 callback_group=self._cb_group,
             )
+
+        if self._interpolate_chunk:
+            if PolicyActionChunk is None:
+                self.get_logger().error(
+                    "interpolate_action_chunk=true but hitl_dagger.msg."
+                    "PolicyActionChunk is unavailable; chunk path disabled"
+                )
+                self._interpolate_chunk = False
+            else:
+                chunk_topic = str(self.get_parameter("policy_chunk_topic").value)
+                self.create_subscription(
+                    PolicyActionChunk,
+                    chunk_topic,
+                    self._on_policy_chunk,
+                    CMD_QOS,
+                    callback_group=self._cb_group,
+                )
+                self.get_logger().info(
+                    f"action-chunk interpolation enabled on {chunk_topic}"
+                )
 
         self._switch_cli = self.create_client(
             SwitchControlMode, "/control/switch_control_mode",
@@ -258,11 +293,62 @@ class WbcRobotBridge(Node):
             )
             self._follower_js_combined.publish(combined)
 
+    def _clear_active_chunk(self) -> None:
+        """Single-pose / teleop paths own the stream; drop interpolated trajectory."""
+        self._active_chunk = None
+
+    def _stamp_to_t0_mono(self, stamp) -> float:
+        """Map ROS header stamp into monotonic domain for sample(now)."""
+        mono_now = time.monotonic()
+        stamp_s = float(stamp.sec) + float(stamp.nanosec) * 1e-9
+        if stamp_s <= 0.0 or not math.isfinite(stamp_s):
+            return mono_now
+        ros_now = self.get_clock().now().nanoseconds * 1e-9
+        return mono_now - (ros_now - stamp_s)
+
+    def _on_policy_chunk(self, msg) -> None:
+        if not self._interpolate_chunk:
+            return
+        t0_mono = self._stamp_to_t0_mono(msg.header.stamp)
+        prepared = prepare_chunk(
+            msg.left_joints,
+            msg.right_joints,
+            chunk_size=int(msg.chunk_size),
+            dt=float(msg.dt),
+            minimum_l=self._sessions["left"].minimum,
+            maximum_l=self._sessions["left"].maximum,
+            minimum_r=self._sessions["right"].minimum,
+            maximum_r=self._sessions["right"].maximum,
+            max_delta=self._max_delta,
+            t0_mono=t0_mono,
+        )
+        if prepared is None:
+            self.get_logger().warning(
+                "rejecting policy action chunk (shape/limits/max_delta)",
+                throttle_duration_sec=1.0,
+            )
+            return
+        self._active_chunk = prepared
+        # Seed pending immediately so first tick is not empty.
+        left, right = sample_dual(prepared, time.monotonic())
+        self._pending["left"] = left
+        self._pending["right"] = right
+        self._sessions["left"].last_command = left
+        self._sessions["right"].last_command = right
+        # Absolute chunk owns both arms; clear relative seeds.
+        for side in ("left", "right"):
+            self._sessions[side].leader_prev = None
+            self._sessions[side].leader_cont_ref = None
+            self._sessions[side].follower_ref = None
+            self._last_cmd_time[side] = self.get_clock().now().nanoseconds * 1e-9
+            self._publish_applied(side, self._pending[side], msg.header.stamp)
+
     def _on_leader_command(self, side: str, msg: JointState) -> None:
         leader = _positions7(msg)
         if leader is None:
             self.get_logger().warn(f"{side} leader command rejected: need 7 finite positions")
             return
+        self._clear_active_chunk()
         try:
             mapped = self._sessions[side].map_leader(
                 leader, self._feedback.get(side)
@@ -279,6 +365,8 @@ class WbcRobotBridge(Node):
         if follower is None:
             self.get_logger().warn(f"{side} absolute command rejected")
             return
+        # Path B single-pose ZOH; do not fight an active interpolated chunk.
+        self._clear_active_chunk()
         mapped = self._sessions[side].accept_absolute(follower)
         self._pending[side] = mapped
         self._last_cmd_time[side] = self.get_clock().now().nanoseconds * 1e-9
@@ -300,13 +388,23 @@ class WbcRobotBridge(Node):
         self._action_applied[side].publish(out)
 
     def _tick(self) -> None:
-        now = self.get_clock().now().nanoseconds * 1e-9
+        ros_now = self.get_clock().now().nanoseconds * 1e-9
+        if self._active_chunk is not None:
+            left, right = sample_dual(self._active_chunk, time.monotonic())
+            self._pending["left"] = left
+            self._pending["right"] = right
+            self._sessions["left"].last_command = left
+            self._sessions["right"].last_command = right
+            # Keep streaming while holding the final knot (below joint_direct_timeout).
+            self._last_cmd_time["left"] = ros_now
+            self._last_cmd_time["right"] = ros_now
+
         names: list[str] = []
         positions: list[float] = []
         for side in ("left", "right"):
             if side not in self._pending:
                 continue
-            if now - self._last_cmd_time[side] > self._command_timeout_s:
+            if ros_now - self._last_cmd_time[side] > self._command_timeout_s:
                 # Stop streaming this arm; WBC holds last target.
                 self._pending.pop(side, None)
                 continue
@@ -356,6 +454,7 @@ class WbcRobotBridge(Node):
             self._gripper_sent_closed[side] = None
 
     def _handle_hold(self, request, response):  # noqa: ARG002
+        self._clear_active_chunk()
         for side in ("left", "right"):
             self._pending.pop(side, None)
             self._sessions[side].reset()

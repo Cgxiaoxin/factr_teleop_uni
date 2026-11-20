@@ -8,7 +8,9 @@ wbc_robot_bridge:
     gripper_closed_threshold: 0.5
     max_delta_per_cycle: 0.2
     command_timeout_s: 0.5
-    publish_rate_hz: 250.0
+    publish_rate_hz: 125.0
+    interpolate_action_chunk: true
+    policy_chunk_topic: /follower/policy_action_chunk
     left_joint_min: [-2.97, -2.09, -2.97, -2.09, -2.97, -1.57, -1.57]
     left_joint_max: [2.97, 2.09, 2.97, 2.09, 2.97, 1.57, 1.57]
     right_joint_min: [-2.97, -2.09, -2.97, -2.09, -2.97, -1.57, -1.57]

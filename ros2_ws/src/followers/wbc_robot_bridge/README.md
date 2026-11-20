@@ -3,7 +3,9 @@
 FACTR teleop follower adapter for WBC `/control` (no Gento SDK in-process).
 
 - Relative teleop: `/leader/{side}/command` → mapping → `/control/joint_command`
-- Absolute (Dagger): `/follower/{side}/command_absolute` → rename only → JointCommand
+- Absolute Path B: `/follower/{side}/command_absolute` → ZOH re-send @ `publish_rate_hz`
+- Absolute Path A: `/follower/policy_action_chunk` → linear interp @ 125 Hz → JointCommand
+  (`interpolate_action_chunk`, rollback `:=false`)
 - Feedback: `/joint_states` → `/follower/{side}/joint_states` (`l_j*` / `r_j*`)
 
 Requires `robot_msgs` from a sourced WBC install. See `docs/wbc_bridge.md`.

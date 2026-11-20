@@ -12,6 +12,8 @@
   <depend>std_srvs</depend>
   <depend>robot_msgs</depend>
   <exec_depend>teleop_mapping</exec_depend>
+  <!-- PolicyActionChunk imported at runtime from hitl_dagger (no exec_depend:
+       hitl_dagger already depends on this package; a reverse depend cycles). -->
   <exec_depend>ament_index_python</exec_depend>
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
