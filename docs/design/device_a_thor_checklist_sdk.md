@@ -1,7 +1,7 @@
 # Device A＋Thor 操作清单（SDK 遗留）
 
 > **归档说明**：本清单针对已从此分支移除的 `factr_skye` / `skye_robot_driver` 路径。  
-> 当前请使用 [../hw_smoke_checklist.md](../hw_smoke_checklist.md)（WBC）。保留本文仅供对照历史步骤。
+> 当前请使用 [../运控wbc_teleop.md](../运控wbc_teleop.md)（WBC）。保留本文仅供对照历史步骤。
 
 按四阶段执行；每阶段通过后再继续，异常时使用文末停止命令。左右单臂分别验收，最后验收双臂。
 

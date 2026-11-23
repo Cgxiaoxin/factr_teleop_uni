@@ -2,14 +2,17 @@
 
 分支 `factr_teleop_gento`：用 `wbc_robot_bridge` 对接运控基座（WBC）`/control`。本分支已移除进程内 `skye_robot_driver` / Gento SDK；控制器由 Thor 上 WBC PNC 独占。
 
+**真机怎么开**：见 [运控wbc_teleop.md](运控wbc_teleop.md) / [运控wbc_teleop_dual.md](运控wbc_teleop_dual.md)。  
+**C++ 运控接口**：见 [C++/ros2_node.md](C++/ros2_node.md)。
+
 ## 部署 A
 
 | 机器 | 进程 |
 |---|---|
 | 主臂 PC | `factr_leader` + `wbc_robot_bridge`（+ 可选 HITL arbiter） |
-| Thor | WBC PNC（`/control`、`/planning`）常驻 |
+| Thor | WBC C++ PNC（`pnc_gento_thor` → `/control`、`/planning`）常驻 |
 
-两端相同 `ROS_DOMAIN_ID`；本机调试可 `ROS_LOCALHOST_ONLY=1`。构建前需能 source 到 WBC 的 `robot_msgs`：
+现场走默认 ROS Domain。构建前需能 source 到 WBC 的 `robot_msgs`：
 
 ```bash
 source /opt/ros/humble/setup.bash
@@ -18,37 +21,23 @@ cd ros2_ws && colcon build --symlink-install --packages-up-to teleop_bringup
 source install/setup.bash
 ```
 
-启动示例：
-
-```bash
-ros2 launch teleop_bringup factr_wbc.launch.py \
-  leader_device:=device_a \
-  side:=dual \
-  connect_on_startup:=true \
-  servoing_mode:=position
-```
-
 `connect_on_startup=true` 时 bridge 会调用 `/control/switch_control_mode` 进入 `JOINT_DIRECT`。WBC Control 必须已为 **active**。
 
-## 跨机时钟（必读）
+## 跨机时钟
 
-WBC 在 Thor 上给 `/joint_states` 打的是 **Thor 系统时钟**；`wbc_robot_bridge` 原样转发；`factr_leader` 用 **主臂 PC 时钟** 算：
+WBC 在 Thor 上给 `/joint_states` 打的是 **Thor 系统时钟**；`wbc_robot_bridge` 原样转发；`factr_leader` 用 **主臂 PC 时钟** 算 `age = PC_now - stamp`。超过 `runtime.state_timeout`（约 **1.5s**）会拒收从臂状态，`switch_sync` 失败。
 
-```text
-age = PC_now - msg.header.stamp
-```
-
-`age` 超过 `runtime.state_timeout`（当前 device 配置 **1.5s**）会拒收从臂状态，`switch_sync` 失败。  
-这与有线 ping（~1ms）不是一回事：网络延迟很低时，**墙钟差 0.5~2s 仍会让每一帧都“过期”**。
-
-启动 `factr_wbc` / `wbc_robot_bridge` 时默认 `sync_remote_clock:=true`，会 SSH 到 `remote_clock_host`（默认 `user@6.6.7.101`）对齐远端时间，并在终端打印 `[clock-sync] ...`。手动执行：
+`factr_wbc` / `wbc_robot_bridge` **默认** `sync_remote_clock:=true`：启动前 SSH 到 `remote_clock_host`（默认 `user@6.6.7.101`）拨表，日志前缀 `[clock-sync]`。对时失败时 launch 仍会继续（`--warn-only`），因此若未出现 `OK`，同步仍会失败。远端 `sudo` 要密码时先：
 
 ```bash
-export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 若远端 sudo 需要密码
-ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
+export TELEOP_REMOTE_SUDO_PASSWORD='...'
 ```
 
-无 SSH / 本机自测可 `sync_remote_clock:=false`。
+无 SSH / 本机自测可 `sync_remote_clock:=false`。手动重跑：
+
+```bash
+ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
+```
 
 ## 话题与服务对照
 
@@ -98,20 +87,13 @@ ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
 
 ## 映射
 
-- 相对模式：首帧用当前从臂反馈种参考；`follower = ref + sign * unwrap(leader - leader_ref)`（与原 C++ 相对公式一致）。限位钳位与每周期 `max_delta` 在 bridge 内。
+- 相对模式：首帧用当前从臂反馈种参考；`follower = ref + sign * unwrap(leader - leader_ref)`。限位钳位与每周期 `max_delta` 在 bridge 内。
 - 绝对模式：`teleop_mapping.JointMapping.forward`（pairing 中的 order/signs/offsets）。
-- 同步：主臂仍用 pairing 里 `sync_joint_*` 的 Python 逆映射（恒等同步保持 Device A 旧流程）。
-
-## Git
-
-- 开发分支：`factr_teleop_gento`；push：`git push -u origin factr_teleop_gento`。
-- `main` 继续跟踪 `http://192.168.201.253:8929/yyliu/factr_teleop_uni.git`，不把本分支专改默认合入 `main`。
-- 拆独立仓：新建 GitLab 空仓 → `git remote add gento-origin <url>` → 将本分支推为新仓 `main`；本仓 `origin`/`main` 不变。
+- 同步：主臂仍用 pairing 里 `sync_joint_*` 的 Python 逆映射。
 
 ## HITL DAgger
 
 包 `hitl_dagger` 已从 Skye 仓迁入并完成话题重命名；联调步骤见 [design/dagger_port.md](design/dagger_port.md)。
-真机联调清单见 [hw_smoke_checklist.md](hw_smoke_checklist.md)。
 
 ## SDK driver
 

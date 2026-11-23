@@ -84,9 +84,10 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
 ├── .gitignore
 ├── docs/
 │   ├── architecture.md                    # 本文：架构、接口和目录
-│   ├── leader_setup.md                    # 主臂配置与操作
+│   ├── 运控wbc_teleop.md                   # 真机遥操启动
+│   ├── leader_setup.md                    # 主臂硬件与标定
 │   ├── robot_adaptation.md                # 新增主臂或从臂的方法
-│   ├── wbc_bridge.md                      # WBC 运控路径
+│   ├── wbc_bridge.md                      # Bridge 话题与映射
 │   └── design/
 │       ├── validation.md                  # 迁移范围与验证记录
 │       └── dagger_port.md                 # HITL DAgger 迁入说明

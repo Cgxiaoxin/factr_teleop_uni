@@ -1,34 +1,42 @@
 # 运控 WBC 真机遥操作启动步骤（Device A + Thor）
 
-面向当前分支 `factr_teleop_gento`：**主臂 PC 上的 FACTR + `wbc_robot_bridge`，从臂由 Thor 上 WBC PNC 控制**。  
+面向当前分支 `factr_teleop_gento`：**主臂 PC 上的 FACTR + `wbc_robot_bridge`，从臂由 Thor 上 WBC PNC（C++ `control_node`）控制**。  
 不启动进程内 Gento SDK。可选 HITL DAgger 不在本清单默认路径内。
 
-更细的话题/架构见 [wbc_bridge.md](wbc_bridge.md)、[architecture.md](architecture.md)。联调勾选表见 [hw_smoke_checklist.md](hw_smoke_checklist.md)。  
-双臂最短命令见 [运控wbc_teleop_dual.md](运控wbc_teleop_dual.md)。
+更细的话题/架构见 [wbc_bridge.md](wbc_bridge.md)、[architecture.md](architecture.md)。  
+双臂最短命令见 [运控wbc_teleop_dual.md](运控wbc_teleop_dual.md)。  
+C++ 运控接口见 [C++/ros2_node.md](C++/ros2_node.md)。
 
 ## 拓扑
 
 | 机器 | 角色 |
 |---|---|
 | 主臂 PC | `factr_leader` + `wbc_robot_bridge` |
-| Thor（如 `6.6.7.101`） | WBC `/control` 常驻，控制从臂 |
+| Thor（如 `6.6.7.101`） | WBC C++ `/control` 常驻，控制从臂 |
 
-两端同一 `ROS_DOMAIN_ID`（现场常用 `20`）。
+现场两端走默认 ROS Domain，**不必**再 `export ROS_DOMAIN_ID=...`。
 
 ## 0. 前置检查
 
 **Thor**
 
-- WBC PNC 已起来：`ros2 lifecycle get /control` 为 **active**
-- 能看到 `/joint_states`、`/control/*` 等话题
+```bash
+# 典型入口（以本机实际 install 路径为准）
+source /opt/ros/jazzy/setup.bash   # 或 humble
+source ~/venvs/x_wbc/bin/activate  # 若环境需要
+source ~/wbc_ws/x_wbc/install/setup.bash
+~/wbc_ws/x_wbc/install/wbc_apps/share/wbc_apps/scripts/pnc_gento_thor bringup
+```
+
+- 确认 `/control` active：优先 `ros2 service call /control/get_state lifecycle_msgs/srv/GetState {}`（跨机 `ros2 lifecycle get` 可能 Node not found）
+- 能看到 `/joint_states`、`/control/*` 等话题（详见 [C++/ros2_node.md](C++/ros2_node.md)）
 
 **主臂 PC**
 
 ```bash
 source /opt/ros/humble/setup.bash
-source /data/coding/tianji/wbc/install/setup.bash
+source /data/coding/tianji/wbc/install/setup.bash   # 提供 robot_msgs；路径按本机 WBC install
 source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
-export ROS_DOMAIN_ID=20
 ```
 
 - 主臂串口在 `factr_leader/config/device_a/`（或 `device_b`）里已正确
@@ -51,18 +59,20 @@ age = PC_now - stamp
 超过 `runtime.state_timeout`（当前 **1.5s**）会拒收从臂状态，`switch_sync` 失败。  
 有线 ping 只有 ~1ms **不能**说明时钟已对齐——差的是墙钟，不是包延迟。
 
-`factr_wbc` / `wbc_robot_bridge` 启动时默认 `sync_remote_clock:=true`，会 SSH 对齐 Thor，并打印 `[clock-sync] ...`。  
-单独执行：
+`factr_wbc` / `wbc_robot_bridge` **默认已开启** `sync_remote_clock:=true`（启动节点前自动 SSH 拨 Thor 表），日志前缀 `[clock-sync]`。  
+注意：对时失败时 launch **仍会继续**（`--warn-only`）。若刷到 `ERROR` / 仍有约数秒 skew，或终端持续 `Rejected follower state ... age=+Ns`，说明自动对时没成功——通常要先 `export TELEOP_REMOTE_SUDO_PASSWORD=...`，或 Thor 上 chrony 把时间又拨回去。必须看到 `[clock-sync] OK` 再指望 `switch_sync` 成功。
+
+单独重跑：
 
 ```bash
 ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
 ```
 
-看到 `[clock-sync] OK` 即可。本机自测可加 `sync_remote_clock:=false`。
+本机自测可加 `sync_remote_clock:=false`。
 
 ## 2. 启动遥操栈（终端 A，保持运行）
 
-先选单臂或双臂（`SIDE` 与 launch 的 `side` 保持一致）：
+先选单臂或双臂（`SIDE` 与 launch 的 `side` 保持一致；**`SIDE` 环境变量不会被 launch 读取**）：
 
 | 模式 | `SIDE` / `side:=` | 起的主臂节点 |
 |---|---|---|
@@ -71,7 +81,6 @@ ros2 run teleop_bringup sync_remote_clock.py --host user@6.6.7.101
 | **双臂** | `dual` | 左右各一个 + 同一个 bridge |
 
 ```bash
-export ROS_DOMAIN_ID=20
 export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 如需要
 
 # 单右臂：export SIDE=right
@@ -90,6 +99,7 @@ ros2 launch teleop_bringup factr_wbc.launch.py \
 | `side:=left\|right\|dual` | 起哪侧主臂；**从臂始终由 WBC 管双臂**，bridge 仍会拆左右 `/follower/{side}/joint_states` |
 | `connect_on_startup:=true` | bridge 自动切 WBC `JOINT_DIRECT` |
 | `sync_remote_clock:=true` | 默认开启，启动前对时 |
+| `enable_gripper:=false` | 可选手动关掉从臂夹爪服务（Robotiq/Modbus 异常时先只测臂） |
 
 期望日志：
 
@@ -110,10 +120,9 @@ ros2 topic echo /follower/right/joint_states --once
 
 ## 3. 同步 → 遥操 → 停止（终端 B）
 
-环境与 Domain 同终端 A，`SIDE` 与 launch 一致：
+环境同终端 A（已 source），`SIDE` 与 launch 一致：
 
 ```bash
-export ROS_DOMAIN_ID=20
 export SIDE=dual    # 单臂时改为 left 或 right
 ```
 
@@ -138,7 +147,8 @@ ros2 service call /follower/stop_motion std_srvs/srv/Trigger '{}'
 - `source install/setup.bash` 后，对 `/mode/switch_sync` 的 `ros2 topic pub` 会附带同步反馈显示；Ctrl+C 只退出显示，不停臂
 - `/mode/switch_*` 是广播话题；`SIDE` 只影响监视哪一侧反馈，**不会**只给单侧发 mode
 - 双臂时一侧可能已 SYNCED、另一侧仍在 HOLD_SETTLING，以两侧都成功为准再 teleop
-- 夹爪：活动主臂夹爪后，可查 Thor/本机上 `/control/grippers/gripper_L/set_closed`、`gripper_R/set_closed` 是否成功
+- 夹爪：活动主臂夹爪后，可查 `/control/grippers/gripper_L/set_closed`、`gripper_R/set_closed` 是否成功
+- 同步前请确认**主臂**夹爪（FACTR ID8）在 YAML `limit_min/max` 内；越界会在 `sync_preflight` 被拒（与从臂 Robotiq 无关）
 
 ## 4. 双臂启动清单（从单右臂切过来）
 
@@ -147,7 +157,6 @@ ros2 service call /follower/stop_motion std_srvs/srv/Trigger '{}'
 3. 终端 A：
 
 ```bash
-export ROS_DOMAIN_ID=20
 export SIDE=dual
 export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 如需要
 
@@ -166,10 +175,14 @@ ros2 launch teleop_bringup factr_wbc.launch.py \
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `Package 'wbc_robot_bridge' not found` | 未 source 本仓 install | `source .../factr_teleop_uni/ros2_ws/install/setup.bash` |
-| topic list 只有 `/control/*`，没有 `/follower/*` | bridge 未起或 Domain 不一致 | 检查 Domain；先起 bridge/组合 launch |
-| `缺少新鲜的大臂关节状态` | 文案有误，实为**从臂** stamp 过期/超前 | 看 `[clock-sync]`；对齐时钟；确认已重启使 `state_timeout=1.5` 生效 |
+| topic list 只有 `/control/*`，没有 `/follower/*` | bridge 未起或 DDS 图未通 | 先起 `factr_wbc` / bridge；确认两端网络互通 |
+| `缺少新鲜的大臂关节状态` / `Rejected follower state` | **从臂** stamp 过期/超前 | 看 `[clock-sync]`；对齐时钟 |
+| `gripper(ID8) ... outside configured safe bounds` | **主臂** Dynamixel 夹爪越界 | 手动把主臂夹爪收到 YAML 限位内再 sync |
+| `gripper ... set_closed rejected` / Modbus | **从臂** WBC 夹爪（如 Robotiq） | 先 `enable_gripper:=false` 只测臂；再查 Thor 夹爪驱动 |
+| `Follower state expired; stopping` | 遥操中从臂反馈超时 | 查 `/follower/*/joint_states` 是否持续；DDS 拥堵/对时漂移 |
 | `[clock-sync] ERROR` / sudo 要密码 | Thor 无免密 sudo | `export TELEOP_REMOTE_SUDO_PASSWORD=...` |
 | chrony `Not synchronised` | Thor 出不了 NTP | 依赖启动时脚本手动拨表；或修好 NTP |
+| `switch_control_mode` 失败 / Control is not active | `/control` 未 active | Thor 上确认 `pnc_gento_thor` 与 `get_state` |
 
 ## 6. 改配置后是否要重启？
 

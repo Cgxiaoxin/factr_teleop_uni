@@ -2,7 +2,9 @@
 
 基于 FACTR 控制思路的独立 ROS 2 遥操作项目。将主臂、从臂 bridge、运动映射和组合启动分开，便于后续接入不同机器人。本项目不是 FACTR 上游官方仓库。
 
-当前分支 `factr_teleop_gento`：FACTR M6 主臂 + **WBC 运控基座**（`wbc_robot_bridge`）。直连 Gento SDK 的 `skye_robot_driver` 已从此分支移除（仍可在 `Skye_ROS_Bridge` / 历史提交中找到）。可选 HITL DAgger 见 `teleop_hitl/hitl_dagger`。文档索引见 [docs/](docs/README.md)。
+当前分支 `factr_teleop_gento`：FACTR M6 主臂 + **WBC 运控基座**（`wbc_robot_bridge` 对接 Thor 上 C++ `/control`）。直连 Gento SDK 的 `skye_robot_driver` 已从此分支移除（仍可在 `Skye_ROS_Bridge` / 历史提交中找到）。可选 HITL DAgger 见 `teleop_hitl/hitl_dagger`。文档索引见 [docs/](docs/README.md)。
+
+真机最短路径：[双臂速查](docs/运控wbc_teleop_dual.md) · [完整启动](docs/运控wbc_teleop.md)。现场**不必**再设 `ROS_DOMAIN_ID`。
 
 ## 目录
 
@@ -45,18 +47,20 @@ ros2 launch teleop_bringup factr_wbc.launch.py --show-args
 ```
 
 ```bash
-ROS_DOMAIN_ID=20 ROS_LOCALHOST_ONLY=1 colcon test --event-handlers console_direct+
+# 仅离线测试隔离用；现场遥操不要设 Domain
+ROS_LOCALHOST_ONLY=1 ROS_DOMAIN_ID=189 colcon test --event-handlers console_direct+
 colcon test-result --verbose
 ```
 
 ## 使用与后续开发
 
 - [文档索引](docs/README.md)
-- [WBC Bridge](docs/wbc_bridge.md) · [WBC 联调清单](docs/hw_smoke_checklist.md)
+- [双臂速查](docs/运控wbc_teleop_dual.md) · [真机启动](docs/运控wbc_teleop.md)
+- [WBC Bridge](docs/wbc_bridge.md) · [C++ 运控导览](docs/C++/README.md) · [ROS 接口清单](docs/C++/ros2_node.md)
 - [主臂配置](docs/leader_setup.md) · [架构接口](docs/architecture.md) · [新增机器人](docs/robot_adaptation.md)
 - 设计类：[迁移验证](docs/design/validation.md) · [Dagger 迁入](docs/design/dagger_port.md) · [SDK 遗留清单](docs/design/device_a_thor_checklist_sdk.md)
 
-各主臂配置中的数值来自原设备调试；`factr_leader/config/device_a|device_b` 含实机串口。从臂由 Thor 上常驻 WBC PNC 控制，本仓不再直连控制器 SDK。
+各主臂配置中的数值来自原设备调试；`factr_leader/config/device_a|device_b` 含实机串口。从臂由 Thor 上常驻 WBC C++ PNC（`pnc_gento_thor`）控制，本仓不再直连控制器 SDK。
 
 ## 来源和许可证
 
