@@ -40,6 +40,7 @@ def expand(monkeypatch, **overrides):
             "servoing_mode": "position",
             "rt_group": "AB",
             "enable_gripper": "true",
+            "hitl_enable": "false",
             "pairing_config": "",
             "left_config": "",
             "right_config": "",
@@ -90,3 +91,25 @@ def test_pairing_requires_wbc_block(monkeypatch, tmp_path):
     path.write_text(yaml.safe_dump({"factr_leader_left": {"ros__parameters": {}}}))
     with pytest.raises(ValueError, match="wbc_robot_bridge"):
         expand(monkeypatch, pairing_config=str(path))
+
+
+def _leader_remap_map(context, node):
+    node._perform_substitutions(context)
+    return dict(node._Node__expanded_remappings)
+
+
+def test_default_leader_remaps_direct_to_bridge(monkeypatch):
+    context, nodes = expand(monkeypatch, side="left")
+    remaps = _leader_remap_map(context, nodes[1])
+    assert remaps["/joint_control"] == "/leader/left/command"
+    assert remaps["/gripper/ctrl"] == "/leader/left/gripper_command"
+
+
+def test_hitl_enable_remaps_leader_to_skye_teleop(monkeypatch):
+    context, nodes = expand(monkeypatch, side="dual", hitl_enable="true")
+    left = _leader_remap_map(context, nodes[1])
+    right = _leader_remap_map(context, nodes[2])
+    assert left["/joint_control"] == "/skye/teleop_action_left"
+    assert left["/gripper/ctrl"] == "/skye/teleop_gripper_left"
+    assert right["/joint_control"] == "/skye/teleop_action_right"
+    assert right["/gripper/ctrl"] == "/skye/teleop_gripper_right"

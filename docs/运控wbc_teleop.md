@@ -1,9 +1,9 @@
 # 运控 WBC 真机遥操作启动步骤（Device A + Thor）
 
 面向当前分支 `factr_teleop_gento`：**主臂 PC 上的 FACTR + `wbc_robot_bridge`，从臂由 Thor 上 WBC PNC（C++ `control_node`）控制**。  
-不启动进程内 Gento SDK。可选 HITL DAgger 不在本清单默认路径内。
+不启动进程内 Gento SDK。可选 HITL DAgger 不在本清单默认路径内；见 [Dagger/运控wbc_hitl.md](Dagger/运控wbc_hitl.md)（`hitl_enable:=true`）。
 
-更细的话题/架构见 [wbc_bridge.md](wbc_bridge.md)、[architecture.md](architecture.md)。  
+更细的架构见 [architecture.md](architecture.md)。  
 双臂最短命令见 [运控wbc_teleop_dual.md](运控wbc_teleop_dual.md)。  
 C++ 运控接口见 [C++/ros2_node.md](C++/ros2_node.md)。
 

@@ -34,7 +34,7 @@
 | `ros2_ws/src/teleop_hitl/hitl_dagger/hitl_dagger/control_arbiter_node.py` | Forward chunk; fix abs topic path |
 | `ros2_ws/src/teleop_hitl/hitl_dagger/hitl_dagger/episode_recorder_node.py` | Topic list update if needed |
 | `ros2_ws/src/teleop_hitl/hitl_dagger/test/test_control_arbiter_node.py` | Adjust expectations |
-| `docs/wbc_bridge.md`, `docs/design/dagger_port.md` | Document chunk topic + interp |
+| `docs/design/dagger_port.md` | Document chunk topic + interp |
 
 ---
 
@@ -133,7 +133,7 @@ python -m pytest src/teleop_hitl/hitl_dagger/test -v
 ### Task 4: Docs + verification checklist
 
 **Files:**
-- Modify: `docs/wbc_bridge.md`
+- Modify: `docs/design/dagger_port.md` (chunk topic notes)
 - Modify: `docs/design/dagger_port.md`
 - Spec already has §13 hardware verification
 

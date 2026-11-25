@@ -272,7 +272,7 @@ Both sources must not write conflicting absolute targets. Arbiter remains sole p
 | `hitl_dagger/.../control_arbiter_node.py` | Forward chunk; stop primary `/leader/*/command_abs` abs stream; publish follower-space |
 | `hitl_dagger/.../chunk_player.py` | Optional: add lerp helper or delegate to shared pure module (prefer one shared implementation under bridge or a tiny shared util — **prefer single module in bridge package imported by tests; arbiter only forwards**) |
 | `hitl_dagger` tests / recorder topic list | Update expected abs topics |
-| `docs/wbc_bridge.md`, `docs/design/dagger_port.md` | Document new chunk topic + interpolation |
+| `docs/design/dagger_port.md` | Document new chunk topic + interpolation |
 | Unit tests (new) | See §12 |
 
 Avoid editing WBC configs and gripper code.

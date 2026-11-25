@@ -10,7 +10,8 @@
 
 ```text
 docs/                               日常使用文档（索引见 docs/README.md）
-docs/design/                        迁移记录、Dagger、SDK 遗留清单等
+docs/Dagger/                        HITL DAgger 启动（WBC 路径）
+docs/design/                        迁移记录、Dagger 迁入状态等
 ros2_ws/src/
   leaders/factr_leader/              主臂控制、标定检查和诊断
   leaders/factr_leader_description/  主臂模型
@@ -56,9 +57,10 @@ colcon test-result --verbose
 
 - [文档索引](docs/README.md)
 - [双臂速查](docs/运控wbc_teleop_dual.md) · [真机启动](docs/运控wbc_teleop.md)
-- [WBC Bridge](docs/wbc_bridge.md) · [C++ 运控导览](docs/C++/README.md) · [ROS 接口清单](docs/C++/ros2_node.md)
+- [C++ 运控导览](docs/C++/README.md) · [ROS 接口清单](docs/C++/ros2_node.md)
 - [主臂配置](docs/leader_setup.md) · [架构接口](docs/architecture.md) · [新增机器人](docs/robot_adaptation.md)
-- 设计类：[迁移验证](docs/design/validation.md) · [Dagger 迁入](docs/design/dagger_port.md) · [SDK 遗留清单](docs/design/device_a_thor_checklist_sdk.md)
+- HITL DAgger：[启动](docs/Dagger/运控wbc_hitl.md) · [迁入状态](docs/design/dagger_port.md)
+- 设计类：[迁移验证](docs/design/validation.md)
 
 各主臂配置中的数值来自原设备调试；`factr_leader/config/device_a|device_b` 含实机串口。从臂由 Thor 上常驻 WBC C++ PNC（`pnc_gento_thor`）控制，本仓不再直连控制器 SDK。
 

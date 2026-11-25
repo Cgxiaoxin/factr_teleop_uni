@@ -26,8 +26,12 @@
 - 依赖改为 `wbc_robot_bridge` + `teleop_bringup`
 - 离线单测（control_mode / policy / chunk / sync 等）
 
+## 启动说明
+
+真机步骤见 [../Dagger/运控wbc_hitl.md](../Dagger/运控wbc_hitl.md)。`factr_wbc.launch.py` 已支持 `hitl_enable:=true`（leader → `/skye/teleop_*`，避免双写 bridge）。
+
 ## 现场剩余
 
-1. bringup：`factr_wbc.launch.py` + `hitl_dagger.launch.py`（leader 命令经 arbiter 时需 remap，避免双写 bridge）
+1. ~~bringup remap~~：用 `hitl_enable:=true` + 另启 `hitl_dagger.launch.py`（见上）
 2. 接 UniJEPA client：`PolicyActionChunk` → `/skye/policy_action`
 3. 回归：takeover → sync → teleop → return；recorder mcap

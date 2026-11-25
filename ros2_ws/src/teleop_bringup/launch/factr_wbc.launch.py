@@ -86,6 +86,8 @@ def _setup(context):
             )
         )
 
+    hitl_enable = arg("hitl_enable") == "true"
+
     actions.append(
         Node(
             package="wbc_robot_bridge",
@@ -105,6 +107,14 @@ def _setup(context):
         )
     )
     for side, config in configs:
+        # HITL off: leader writes bridge topics directly.
+        # HITL on: leader → /skye/teleop_* → arbiter → /leader/*/command(_gripper).
+        if hitl_enable:
+            joint_control_topic = f"/skye/teleop_action_{side}"
+            gripper_topic = f"/skye/teleop_gripper_{side}"
+        else:
+            joint_control_topic = f"/leader/{side}/command"
+            gripper_topic = f"/leader/{side}/gripper_command"
         actions.append(
             Node(
                 package="factr_leader",
@@ -123,17 +133,24 @@ def _setup(context):
                 ],
                 remappings=[
                     ("/joint_state", f"/follower/{side}/joint_states"),
-                    ("/joint_control", f"/leader/{side}/command"),
+                    ("/joint_control", joint_control_topic),
                     ("/joint_move", f"/{side}_joint_move"),
                     ("/leader_arm/current_state", f"/{side}_leader_arm/current_state"),
                     (
                         "/leader_arm/target_joint_state",
                         f"/{side}_leader_arm/target_joint_state",
                     ),
-                    ("/gripper/ctrl", f"/leader/{side}/gripper_command"),
+                    ("/gripper/ctrl", gripper_topic),
                 ],
                 output="screen",
             )
+        )
+    if hitl_enable:
+        print(
+            "[factr_wbc] hitl_enable=true: leader commands remapped to "
+            "/skye/teleop_action_{side} and /skye/teleop_gripper_{side}. "
+            "Also launch hitl_dagger (see docs/Dagger/运控wbc_hitl.md).",
+            flush=True,
         )
     return actions
 
@@ -156,6 +173,17 @@ def generate_launch_description():
         DeclareLaunchArgument("rt_group", default_value="AB"),
         DeclareLaunchArgument(
             "enable_gripper", default_value="true", choices=["true", "false"]
+        ),
+        DeclareLaunchArgument(
+            "hitl_enable",
+            default_value="false",
+            choices=["true", "false"],
+            description=(
+                "HITL DAgger wiring: remap FACTR /joint_control and /gripper/ctrl "
+                "to /skye/teleop_action_{side} and /skye/teleop_gripper_{side} so "
+                "control_arbiter is the sole writer into /leader/*/command. "
+                "Does not start hitl_dagger; launch that separately."
+            ),
         ),
         DeclareLaunchArgument(
             "pairing_config",

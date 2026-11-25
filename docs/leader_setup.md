@@ -1,7 +1,6 @@
 # 主臂配置和使用
 
-真机遥操启动步骤见 [运控wbc_teleop.md](运控wbc_teleop.md)（双臂速查：[运控wbc_teleop_dual.md](运控wbc_teleop_dual.md)）。  
-旧 SDK 直连清单已归档为 [design/device_a_thor_checklist_sdk.md](design/device_a_thor_checklist_sdk.md)。
+真机遥操启动步骤见 [运控wbc_teleop.md](运控wbc_teleop.md)（双臂速查：[运控wbc_teleop_dual.md](运控wbc_teleop_dual.md)）。
 
 ## 硬件与配置文件
 

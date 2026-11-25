@@ -181,10 +181,11 @@ class ControlArbiterNode(Node):
             JointState, "/follower/left/command_absolute", cmd_qos)
         self._right_abs_pub = self.create_publisher(
             JointState, "/follower/right/command_absolute", cmd_qos)
+        # HUMAN / policy gripper → bridge (WBC path).
         self._left_gripper_pub = self.create_publisher(
-            JointState, "/left_teleop_gripper/ctrl", cmd_qos)
+            JointState, "/leader/left/gripper_command", cmd_qos)
         self._right_gripper_pub = self.create_publisher(
-            JointState, "/right_teleop_gripper/ctrl", cmd_qos)
+            JointState, "/leader/right/gripper_command", cmd_qos)
         self._mode_command_pubs = {
             name: self.create_publisher(String, f"/mode/{name}", 10)
             for name in MODE_COMMANDS

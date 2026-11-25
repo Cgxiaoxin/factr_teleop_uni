@@ -36,8 +36,8 @@ DEFAULT_TOPICS = (
     "/follower/left/command_absolute",
     "/follower/right/command_absolute",
     "/follower/joint_states",
-    "/left_teleop_gripper/ctrl",
-    "/right_teleop_gripper/ctrl",
+    "/leader/left/gripper_command",
+    "/leader/right/gripper_command",
 )
 
 TOPIC_MESSAGE_TYPES = {
@@ -51,8 +51,8 @@ TOPIC_MESSAGE_TYPES = {
     "/follower/left/command_absolute": JointState,
     "/follower/right/command_absolute": JointState,
     "/follower/joint_states": JointState,
-    "/left_teleop_gripper/ctrl": JointState,
-    "/right_teleop_gripper/ctrl": JointState,
+    "/leader/left/gripper_command": JointState,
+    "/leader/right/gripper_command": JointState,
 }
 
 

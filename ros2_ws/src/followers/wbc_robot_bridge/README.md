@@ -8,4 +8,4 @@ FACTR teleop follower adapter for WBC `/control` (no Gento SDK in-process).
   (`interpolate_action_chunk`, rollback `:=false`)
 - Feedback: `/joint_states` → `/follower/{side}/joint_states` (`l_j*` / `r_j*`)
 
-Requires `robot_msgs` from a sourced WBC install. See `docs/wbc_bridge.md`.
+Requires `robot_msgs` from a sourced WBC install. Field startup: `docs/运控wbc_teleop.md`; C++ `/control`: `docs/C++/ros2_node.md`.
