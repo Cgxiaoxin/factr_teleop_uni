@@ -6,6 +6,7 @@ wbc_robot_bridge:
     teleop_mapping_mode: relative
     enable_gripper: true
     gripper_closed_threshold: 0.5
+    # 影响关节电机的齿顿感，还有抖动问题
     max_delta_per_cycle: 0.2
     command_timeout_s: 0.5
     publish_rate_hz: 125.0
