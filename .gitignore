@@ -24,3 +24,7 @@ __pycache__/
 # Wired Thor dump (local inspect only)
 runtime-left-wired.tar.gz
 _wired_extract/
+
+.worktrees/
+
+# Isolated git worktrees
