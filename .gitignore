@@ -20,3 +20,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# Wired Thor dump (local inspect only)
+runtime-left-wired.tar.gz
+_wired_extract/
