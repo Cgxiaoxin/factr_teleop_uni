@@ -1,0 +1,20 @@
+# Thor policy MPC client defaults (CLI flags override)
+inference_endpoint: tcp://192.168.201.253:5557
+action_hz: 30.0
+model_action_hz: 30.0
+observation_hz: 30.0
+max_pending_policy_requests: 2
+action_stride: 1
+action_history_horizon: 8
+rtc_action_horizon: 50
+rtc_max_prefix: 10
+timeout_ms: 5000
+startup_timeout_ms: 60000
+chunk_size_threshold: 1.0
+aggregate: weighted_average
+action_ema_weight: 0.75
+hard_arm_jump_deg: 20.0
+jpeg_quality: 70
+hold_on_mode_exit: true
+control_mode_topic: /skye/control_mode
+task: ""

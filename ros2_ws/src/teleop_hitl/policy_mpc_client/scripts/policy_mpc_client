@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+"""Console entry for Thor policy MPC client (see client_main)."""
+
+from policy_mpc_client.client_main import main
+
+if __name__ == "__main__":
+    raise SystemExit(main())
