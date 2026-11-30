@@ -29,6 +29,11 @@ from hitl_dagger.control_mode import ControlArbiterLogic, ControlModeState
 from hitl_dagger.msg import ControlMode, PolicyActionChunk
 from hitl_dagger.sync_retry import DualArmSyncTracker, SyncRetryPolicy
 from hitl_dagger.teleop_sync import SyncPhase, TeleopHandshake
+from hitl_dagger.wbc_mode_policy import (
+    desired_control_mode,
+    normalize_policy_exec_mode,
+    policy_chunk_forward_enabled,
+)
 
 JOINTS_PER_ARM = 7
 DEFAULT_JOINT_ORDER = list(range(JOINTS_PER_ARM))
@@ -80,6 +85,12 @@ class ControlArbiterNode(Node):
             "left_joint_offsets", [0.0] * JOINTS_PER_ARM)
         self.declare_parameter(
             "right_joint_offsets", [0.0] * JOINTS_PER_ARM)
+        self.declare_parameter("policy_exec_mode", "mpc_trajectory")
+        self.declare_parameter("wbc_switch_enable", True)
+        self.declare_parameter("wbc_servoing_mode", "impedance")
+        self.declare_parameter("wbc_rt_group", "AB")
+        self.declare_parameter(
+            "wbc_switch_service", "/control/switch_control_mode")
 
         self._invert_gripper = bool(
             self.get_parameter("gripper_invert_on_driver").value)
@@ -132,6 +143,25 @@ class ControlArbiterNode(Node):
             float(v) for v in self.get_parameter("left_joint_offsets").value]
         self._right_offsets = [
             float(v) for v in self.get_parameter("right_joint_offsets").value]
+        raw_policy_exec = str(self.get_parameter("policy_exec_mode").value)
+        self._policy_exec_mode = normalize_policy_exec_mode(raw_policy_exec)
+        if self._policy_exec_mode != raw_policy_exec.strip():
+            self.get_logger().warning(
+                f"policy_exec_mode={raw_policy_exec!r} invalid; "
+                f"using {self._policy_exec_mode}")
+        self._wbc_switch_enable = bool(
+            self.get_parameter("wbc_switch_enable").value)
+        self._wbc_servoing_mode = str(
+            self.get_parameter("wbc_servoing_mode").value)
+        self._wbc_rt_group = str(self.get_parameter("wbc_rt_group").value)
+        self._wbc_switch_service = str(
+            self.get_parameter("wbc_switch_service").value)
+        self._wbc_applied_control_mode: Optional[int] = None
+        self._wbc_switch_client = None
+        self._SwitchControlMode = None  # lazy import robot_msgs.srv
+        self._wbc_switch_inflight = False
+        if self._wbc_switch_enable:
+            self._ensure_wbc_switch_client()
 
         self._logic = ControlArbiterLogic()
         self._player = ChunkPlayer()
@@ -247,6 +277,9 @@ class ControlArbiterNode(Node):
         return self.get_clock().now().nanoseconds * 1e-9
 
     def _policy_callback(self, msg: PolicyActionChunk) -> None:
+        if not policy_chunk_forward_enabled(self._policy_exec_mode):
+            self._policy_version = msg.policy_version
+            return
         if self._logic.mode() != ControlModeState.AUTONOMOUS:
             self._policy_version = msg.policy_version
             return
@@ -637,6 +670,8 @@ class ControlArbiterNode(Node):
             self, src: PolicyActionChunk, t0: float,
             left_joints: Sequence[float], right_joints: Sequence[float]) -> None:
         """Publish follower-space chunk for bridge-side interpolation."""
+        if not policy_chunk_forward_enabled(self._policy_exec_mode):
+            return
         out = PolicyActionChunk()
         out.header.stamp.sec = int(t0)
         out.header.stamp.nanosec = int(round((t0 - int(t0)) * 1e9))
@@ -685,6 +720,73 @@ class ControlArbiterNode(Node):
         mode.source = self._logic.active_source()
         mode.policy_version = self._policy_version
         self._mode_pub.publish(mode)
+        self._sync_wbc_control_mode()
+
+    def _ensure_wbc_switch_client(self) -> None:
+        if self._wbc_switch_client is not None:
+            return
+        try:
+            from robot_msgs.srv import SwitchControlMode
+        except ImportError as exc:
+            self.get_logger().warning(
+                f"robot_msgs unavailable ({exc}); wbc_switch_enable disabled")
+            self._wbc_switch_enable = False
+            return
+        self._SwitchControlMode = SwitchControlMode
+        self._wbc_switch_client = self.create_client(
+            SwitchControlMode, self._wbc_switch_service)
+
+    def _sync_wbc_control_mode(self) -> None:
+        if not self._wbc_switch_enable:
+            return
+        desired = desired_control_mode(self._logic.mode().name)
+        if desired is None:
+            return
+        if self._wbc_applied_control_mode == desired:
+            return
+        self._request_wbc_control_mode(desired)
+
+    def _request_wbc_control_mode(self, control_mode: int) -> None:
+        self._ensure_wbc_switch_client()
+        if not self._wbc_switch_enable or self._wbc_switch_client is None:
+            return
+        if self._wbc_switch_inflight:
+            return
+        if not self._wbc_switch_client.wait_for_service(timeout_sec=0.0):
+            self.get_logger().warning(
+                f"{self._wbc_switch_service} unavailable; "
+                f"deferring control_mode={control_mode}",
+                throttle_duration_sec=5.0)
+            return
+        assert self._SwitchControlMode is not None
+        req = self._SwitchControlMode.Request()
+        req.control_mode = control_mode
+        req.servoing_mode = self._wbc_servoing_mode
+        req.arm = ""
+        req.rt_group = self._wbc_rt_group
+        self._wbc_switch_inflight = True
+        future = self._wbc_switch_client.call_async(req)
+
+        def _done(fut) -> None:
+            self._wbc_switch_inflight = False
+            label = "TRAJECTORY" if control_mode == 0 else "JOINT_DIRECT"
+            try:
+                resp = fut.result()
+            except Exception as exc:  # noqa: BLE001
+                self.get_logger().warning(
+                    f"switch_control_mode ({label}) failed: {exc}")
+                return
+            if resp is not None and resp.success:
+                self._wbc_applied_control_mode = control_mode
+                self.get_logger().info(
+                    f"WBC control_mode={label} "
+                    f"({self._wbc_servoing_mode}, rt_group={self._wbc_rt_group})")
+            else:
+                msg = getattr(resp, "message", "no response")
+                self.get_logger().warning(
+                    f"switch_control_mode ({label}) rejected: {msg}")
+
+        future.add_done_callback(_done)
 
 
 def main(args=None) -> None:

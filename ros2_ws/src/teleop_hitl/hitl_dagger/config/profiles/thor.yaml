@@ -16,3 +16,9 @@ control_arbiter:
     # takeover → one switch_sync; re-sync by sending takeover again.
     sync_auto_republish: false
     min_sync_hold_s: 2.0
+    policy_exec_mode: mpc_trajectory
+    policy_abs_legacy_jointstate: false
+    wbc_switch_enable: true
+    wbc_servoing_mode: impedance
+    wbc_rt_group: AB
+    wbc_switch_service: /control/switch_control_mode

@@ -21,6 +21,7 @@
   <!-- Fast DDS profile via teleop_bringup; commands go through wbc_robot_bridge. -->
   <exec_depend>teleop_bringup</exec_depend>
   <exec_depend>wbc_robot_bridge</exec_depend>
+  <exec_depend>robot_msgs</exec_depend>
 
   <member_of_group>rosidl_interface_packages</member_of_group>
 
