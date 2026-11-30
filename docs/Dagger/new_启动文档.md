@@ -14,6 +14,27 @@ PC:    ros2 launch teleop_bringup factr_leader_zmq.launch.py thor_zmq:=tcp://<th
 
 ---
 
+## ROS Domain（必读）
+
+| 链路 | 要不要设 Domain |
+|------|-----------------|
+| PC ↔ Thor 遥操 | **不需要**（走 ZMQ `:5600`，与 Domain 无关） |
+| Thor 本机：`pnc` ↔ 相机 ↔ `hitl_thor` | **必须同一 Domain** |
+
+`ensure_cameras.sh` 在未设置时会 **强制 `ROS_DOMAIN_ID=21`**。  
+若 pnc / hitl 在默认 Domain（未 export → **0**），相机会落到 21，策略看不到图。
+
+**现场约定（推荐）：** Thor 上三个终端用同一个值，并在起相机前显式写出：
+
+```bash
+# 与当前已起来的 pnc 对齐：未 export 时是 0
+export ROS_DOMAIN_ID=0
+```
+
+若你习惯 wired 的 `21`，则 **pnc / 相机 / hitl 三个终端都要先** `export ROS_DOMAIN_ID=21` 再启动（本机已起来的 pnc 若是 0，不要中途改成 21，除非重启整条链）。
+
+---
+
 ## 首次同步 / 编译（Thor）
 
 ```bash
@@ -68,22 +89,38 @@ PI05_PYTHON=/mnt/sdb/wzh/workspace/models/pi05/openpi/.venv/bin/python \
 source /opt/ros/jazzy/setup.bash
 source ~/venvs/x_wbc/bin/activate
 source ~/wbc_ws/x_wbc/install/setup.bash
+# 可选但建议显式：export ROS_DOMAIN_ID=0
 
 ~/wbc_ws/x_wbc/install/wbc_apps/share/wbc_apps/scripts/pnc_gento_thor bringup
 ```
 
-期望：`/control` **active**；UDP `3720–3724` 仅被 pnc 占用。
+期望：`/control` **active**；UDP `3720–3724` **仅**被 pnc 占用（不要另开 `python UI.py` 等占口）。
+
+夹爪绑定（`~/wbc_ws/x_wbc/.../config/robot/gento.yaml`，改 yaml **不用**重编译，重启 pnc 生效）：
+
+- 当前现场：`L: shadow`，`R: dm`（左爪 DM4310 使能未通，只用右爪；复测通过后再改回 `L: dm`）。
 
 ---
 
 ## 2. Thor — 相机（手动，launch **不**代起）
 
+**必须与 pnc 同 Domain。** 当前 pnc 未设 Domain → 用 `0`：
+
 ```bash
+export ROS_DOMAIN_ID=0   # 与已启动的 pnc 对齐；勿用脚本默认 21
 /data/runtime-left-wired/remote_inference_async/ensure_cameras.sh
 ```
 
 话题（默认）：`/head_d435/...`、`/left_wrist_d405/...`、`/right_wrist_d405/...`。  
-`hitl_thor` 内 `camera_topic_check` 若缺图只 **WARN**，不 FATAL、不代起相机。
+验收（同 Domain 终端）：
+
+```bash
+ros2 topic hz /head_d435/camera/color/image_raw
+ros2 topic hz /left_wrist_d405/camera/color/image_raw
+ros2 topic hz /right_wrist_d405/camera/color/image_raw
+```
+
+`hitl_thor` 内 `camera_topic_check` 若缺图只 **WARN**，不 FATAL、不代起相机。停相机：`.../stop_cameras.sh`。
 
 ---
 
@@ -96,6 +133,7 @@ source /opt/ros/jazzy/setup.bash
 source /data/wbc/install/setup.bash
 source /data/ros2-teleop-gento/ros2_ws/install/setup.bash
 
+export ROS_DOMAIN_ID=0   # 与 pnc + 相机一致
 export INFERENCE_ENDPOINT=tcp://192.168.201.253:5557
 
 # 键盘需要 TTY：从 PC 用 ssh -t user@6.6.7.101
@@ -103,12 +141,13 @@ ros2 launch hitl_dagger hitl_thor.launch.py \
   inference_endpoint:=$INFERENCE_ENDPOINT \
   zmq_bind:=tcp://0.0.0.0:5600 \
   robot_profile:=thor
+# task 默认已是卸盘子长句；覆盖：task:="your prompt"
 ```
 
 说明：
 
 - 初始 `AUTONOMOUS`；arbiter **本机** 切 WBC `TRAJECTORY`
-- `policy_mpc_client` 仅 `AUTONOMOUS` 发 `/control/trajectory`
+- `policy_mpc_client` 仅 `AUTONOMOUS` 发 `/control/trajectory`；observation 带 `task`（须与 5090/wired 一致）
 - ZMQ `:5600` 收 PC 主臂 → `/skye/teleop_*`；回传 `/follower/*/joint_states`
 - 键盘（本机 SSH）：`q` 接管 → 等 SYNCED → `e` 遥操 → `w` 交还
 
@@ -124,6 +163,7 @@ source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
 
 export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 若 clock-sync 需要
 export SIDE=dual
+# 不必设 ROS_DOMAIN_ID 去对齐 Thor（遥操不走跨机 DDS）
 
 ros2 launch teleop_bringup factr_leader_zmq.launch.py \
   leader_device:=device_a \
@@ -137,7 +177,7 @@ ros2 launch teleop_bringup factr_leader_zmq.launch.py \
 
 ## 5. 快速验收
 
-**在 Thor：**
+**在 Thor（同 Domain）：**
 
 ```bash
 ros2 service list | grep switch_control_mode
