@@ -466,10 +466,11 @@ def run_loop(args: argparse.Namespace, robot: WbcAdapter, cameras: RosCameraBrid
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
-    args = parser.parse_args(argv)
+    # Node launch appends ``--ros-args ...``; ignore unknown so argparse does not exit 2.
+    args, _unknown = parser.parse_known_args(argv)
     if args.config:
         parser.set_defaults(**config_overrides(args.config))
-        args = parser.parse_args(argv)
+        args, _unknown = parser.parse_known_args(argv)
     logging.basicConfig(
         level=getattr(logging, args.log_level),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
