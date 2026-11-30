@@ -163,7 +163,7 @@ Optional: document that `/follower/policy_action_chunk` is legacy/debug when `po
 | Event | Arbiter | Client | Bridge |
 |-------|---------|--------|--------|
 | Boot AUTONOMOUS | switch → TRAJECTORY; publish mode | start obs loop; publish Trajectory when armed | idle (no teleop cmds) |
-| takeover | hold_current; switch → JOINT_DIRECT; HANDOVER_SYNC | stop Trajectory; clear buffer; pause new policy exec (may still send obs or pause obs — **pause action apply**; obs policy TBD in plan: prefer pause apply + continue or drop chunks) | quiet until HUMAN |
+| takeover | hold_current; switch → JOINT_DIRECT; HANDOVER_SYNC | stop Trajectory; clear buffer; **pause policy requests** and do not apply chunks | quiet until HUMAN |
 | enter_teleop → HUMAN | switch_teleop leaders | stay gated off | relative commands |
 | return → AUTONOMOUS | switch → TRAJECTORY; freshness window | clear stale chunks; resume apply when mode AUTONOMOUS | no abs chunk path |
 
