@@ -67,7 +67,8 @@ def trajectory_dict_to_msg(spec: dict, *, stamp_msg=None):
         point = TrajectoryPoint()
         seconds = float(pt["time_from_start_s"])
         ns = round(seconds * 1e9)
-        point.time_from_start = Duration(sec=ns // 10**9, nanosec=ns % 10**9)
+        # robot_msgs: Duration[<=1] — must be a sequence (wired wbc_backend).
+        point.time_from_start = [Duration(sec=ns // 10**9, nanosec=ns % 10**9)]
         point.joint_point.positions = list(pt["positions_rad"])
         message.points.append(point)
     return message
