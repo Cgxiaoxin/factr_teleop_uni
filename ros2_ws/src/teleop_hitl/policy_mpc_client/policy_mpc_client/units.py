@@ -1,12 +1,9 @@
 """Policy wire units versus the degree-space ActionBuffer.
 
-``units.py`` was not in the wired extract. Arm conversion matches
-``async_robot_client`` (buffer stores degrees; RTC prefix is sent as radians)
-and ``run_robot.sh`` ("policy transport/checkpoint=radian"). Gripper channels
-stay in the normalized command/state scale already used by ``WbcAdapter``.
-
-Unit *name strings* are reconstructed. Override them on the CLI if a server
-build expects different tokens.
+Arm conversion matches ``async_robot_client`` (buffer stores degrees; RTC
+prefix is sent as radians). Gripper *values* stay in the calibrated/command
+scales produced by ``WbcAdapter``; unit *tokens* must match the v5 server
+(``remote_inference_async.units``).
 """
 
 from __future__ import annotations
@@ -16,8 +13,8 @@ import numpy as np
 from policy_mpc_client.protocol import ACTION_DIM
 
 POLICY_ARM_UNIT = "radian"
-STATE_GRIPPER_UNIT = "normalized"
-ACTION_GRIPPER_UNIT = "normalized"
+STATE_GRIPPER_UNIT = "calibrated_0_open_1_closed"
+ACTION_GRIPPER_UNIT = "command_0_open_0.9_max_grasp"
 
 
 def robot_state_to_policy(state: np.ndarray) -> np.ndarray:
