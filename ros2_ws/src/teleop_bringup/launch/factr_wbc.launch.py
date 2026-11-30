@@ -87,6 +87,14 @@ def _setup(context):
         )
 
     hitl_enable = arg("hitl_enable") == "true"
+    bridge_params = {
+        "connect_on_startup": arg("connect_on_startup") == "true",
+        "servoing_mode": arg("servoing_mode"),
+        "enable_gripper": arg("enable_gripper") == "true",
+        "rt_group": arg("rt_group"),
+    }
+    if hitl_enable:
+        bridge_params["auto_switch_control_mode"] = False
 
     actions.append(
         Node(
@@ -96,12 +104,7 @@ def _setup(context):
             parameters=[
                 str(bridge_share / "config/wbc_robot_bridge.yaml"),
                 str(pairing),
-                {
-                    "connect_on_startup": arg("connect_on_startup") == "true",
-                    "servoing_mode": arg("servoing_mode"),
-                    "enable_gripper": arg("enable_gripper") == "true",
-                    "rt_group": arg("rt_group"),
-                },
+                bridge_params,
             ],
             output="screen",
         )

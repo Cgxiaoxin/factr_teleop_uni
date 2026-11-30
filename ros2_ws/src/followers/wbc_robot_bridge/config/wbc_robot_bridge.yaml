@@ -1,6 +1,7 @@
 wbc_robot_bridge:
   ros__parameters:
     connect_on_startup: false
+    auto_switch_control_mode: true
     servoing_mode: position
     rt_group: AB
     teleop_mapping_mode: relative

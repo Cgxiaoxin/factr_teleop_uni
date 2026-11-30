@@ -68,6 +68,7 @@ class WbcRobotBridge(Node):
         self._cb_group = ReentrantCallbackGroup()
 
         self.declare_parameter("connect_on_startup", False)
+        self.declare_parameter("auto_switch_control_mode", True)
         self.declare_parameter("servoing_mode", "position")
         self.declare_parameter("rt_group", "AB")
         self.declare_parameter("teleop_mapping_mode", "relative")
@@ -218,15 +219,47 @@ class WbcRobotBridge(Node):
         self._connect_timer = None
         if bool(self.get_parameter("connect_on_startup").value):
             self._connect_attempts = 0
-            self._connect_timer = self.create_timer(
-                0.5, self._try_connect_once, callback_group=self._svc_group
-            )
+            auto_switch = bool(self.get_parameter("auto_switch_control_mode").value)
+            if auto_switch:
+                self._connect_timer = self.create_timer(
+                    0.5, self._try_connect_once, callback_group=self._svc_group
+                )
+            else:
+                self.get_logger().info(
+                    "auto_switch_control_mode=false; waiting for /control "
+                    "without switch_control_mode"
+                )
+                self._connect_timer = self.create_timer(
+                    0.5, self._wait_control_ready_once, callback_group=self._svc_group
+                )
         else:
             self.get_logger().info(
                 "connect_on_startup=false; call switch_control_mode externally "
                 "or restart with connect_on_startup:=true"
             )
             self._mode_ready = True  # allow publishing; WBC may already be in JOINT_DIRECT
+
+    def _wait_control_ready_once(self) -> None:
+        if self._mode_ready:
+            if self._connect_timer is not None:
+                self._connect_timer.cancel()
+            return
+        self._connect_attempts += 1
+        if self._connect_attempts > 40:
+            self.get_logger().error(
+                "/control/switch_control_mode not available after retries"
+            )
+            if self._connect_timer is not None:
+                self._connect_timer.cancel()
+            return
+        if not self._switch_cli.wait_for_service(timeout_sec=0.0):
+            if self._connect_attempts % 10 == 1:
+                self.get_logger().warn("waiting for /control (no mode switch)")
+            return
+        self._mode_ready = True
+        if self._connect_timer is not None:
+            self._connect_timer.cancel()
+        self.get_logger().info("WBC /control ready (bridge did not switch mode)")
 
     def _try_connect_once(self) -> None:
         if self._mode_ready:
