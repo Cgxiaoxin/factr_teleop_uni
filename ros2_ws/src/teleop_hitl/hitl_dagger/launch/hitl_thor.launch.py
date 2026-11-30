@@ -118,6 +118,7 @@ def _setup(context, *args, **kwargs):
                 launch_arguments={
                     "inference_endpoint": arg("inference_endpoint"),
                     "skip_cameras": arg("skip_cameras"),
+                    "task": arg("task"),
                 }.items(),
             )
         )
@@ -167,6 +168,15 @@ def generate_launch_description():
             DeclareLaunchArgument("enable_zmq_server", default_value="true"),
             DeclareLaunchArgument("enable_camera_check", default_value="true"),
             DeclareLaunchArgument("skip_cameras", default_value="false"),
+            DeclareLaunchArgument(
+                "task",
+                default_value=(
+                    "If any non-circular plates are standing upright, first pull them down. "
+                    "Then unload all 10 plates from the dish rack and stack them on the table "
+                    "using the right hand."
+                ),
+                description="Policy observation task string (must match 5090 / wired TASK)",
+            ),
             DeclareLaunchArgument("enable_recorder", default_value="false"),
             DeclareLaunchArgument("recorder_output_dir", default_value="/tmp/hitl_bags"),
             DeclareLaunchArgument("recorder_storage_id", default_value="mcap"),
