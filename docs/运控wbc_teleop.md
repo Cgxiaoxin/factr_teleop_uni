@@ -35,7 +35,7 @@ source ~/wbc_ws/x_wbc/install/setup.bash
 
 ```bash
 source /opt/ros/humble/setup.bash
-source /data/coding/tianji/wbc/install/setup.bash   # 提供 robot_msgs；路径按本机 WBC install
+source /data/coding/tianji/wbc_python/install/setup.bash   # robot_msgs（本机；wbc/ 无 install）
 source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
 ```
 
