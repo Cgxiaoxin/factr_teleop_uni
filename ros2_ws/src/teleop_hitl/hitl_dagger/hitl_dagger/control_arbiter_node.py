@@ -347,10 +347,10 @@ class ControlArbiterNode(Node):
             self._arm_sync.reset()
             self._sync_retry.reset()
             self._call_hold_current(require_ack_before_teleop=False)
+            self._publish_mode()
             self._publish_mode_command("switch_sync")
             self._sync_retry.note_sync_published(time.monotonic())
             self._handshake.start_sync()
-            self._publish_mode()
             republish = (
                 "auto_republish=on" if self._sync_auto_republish
                 else "auto_republish=off (re-takeover to retry)")
