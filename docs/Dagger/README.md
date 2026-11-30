@@ -4,7 +4,7 @@
 
 | 文档 | 用途 |
 |---|---|
-| [运控wbc_hitl.md](运控wbc_hitl.md) | **启动与接管**：`hitl_enable` + `hitl_dagger` |
+| [运控wbc_hitl.md](运控wbc_hitl.md) | **启动与接管**：`hitl_enable` + `hitl_dagger` + Thor `policy_mpc_client` |
 | [../design/dagger_port.md](../design/dagger_port.md) | 迁入状态与现场剩余项 |
 
 相关但不属于本目录：

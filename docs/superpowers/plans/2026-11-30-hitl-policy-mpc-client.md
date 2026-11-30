@@ -8,7 +8,8 @@
 
 **Tech Stack:** ROS 2 (Thor: Jazzy/`robot_msgs` as on device; PC: Humble), Python 3, numpy, pyzmq, pytest, existing `hitl_dagger` / `wbc_robot_bridge`.
 
-**Spec:** `docs/superpowers/specs/2026-11-30-hitl-policy-mpc-client-design.md`
+**Spec:** `docs/superpowers/specs/2026-11-30-hitl-policy-mpc-client-design.md`  
+**Field checklist:** `docs/Dagger/运控wbc_hitl.md` · **Port status:** `docs/design/dagger_port.md`
 
 **Reference sources (do not vendor the whole tarball):**  
 `_wired_extract/runtime-left-wired/remote_inference_async/{async_robot_client.py,wbc_backend.py,protocol.py,run_robot.sh}`

@@ -237,6 +237,7 @@ Dummy `/skye/policy_action` is **not** used for the MPC path.
 
 - `docs/Dagger/运控wbc_hitl.md` — Thor client steps; remove reliance on `pub_dummy_policy_chunk` for real AUTONOMOUS MPC.
 - `docs/design/dagger_port.md` — mark UniJEPA/ROS chunk path superseded by ZMQ MPC client for execution.
+- Field checklist: [../../Dagger/运控wbc_hitl.md](../../Dagger/运控wbc_hitl.md) · Implementation plan: [../plans/2026-11-30-hitl-policy-mpc-client.md](../plans/2026-11-30-hitl-policy-mpc-client.md)
 - Note relation to older `2026-11-20-action-chunk-interpolation-design.md`: Path A remains optional rollback, not the primary AUTONOMOUS path.
 
 ---
