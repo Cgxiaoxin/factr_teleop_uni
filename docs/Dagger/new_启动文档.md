@@ -1,10 +1,43 @@
-# HITL + MPC 现场启动（速查）
+# HITL + MPC 现场启动（Thor 收拢 / ZMQ 主臂）
 
-三机：`5090` 策略 · `Thor` 运控/相机/推理客户端 · `主臂 PC` FACTR + arbiter。  
-**禁止** Thor 再跑 `./run_wired.sh mpc`（会抢 UDP / 第二套 WBC）。  
-详细说明见 [运控wbc_hitl.md](./运控wbc_hitl.md)。
+三入口：`5090` 策略 · `Thor` 运控+HITL 一键 · `主臂 PC` FACTR+ZMQ。  
+跨机 **不再** 依赖 Humble↔Jazzy ROS DDS 做遥操；PC↔Thor 走 ZMQ `:5600`。  
+设计：[../superpowers/specs/2026-11-30-hitl-thor-zmq-deploy-design.md](../superpowers/specs/2026-11-30-hitl-thor-zmq-deploy-design.md)
 
-**建议顺序：** 5090 → Thor 运控 → Thor 相机 → Thor `policy_mpc_client` → PC A/B。
+**建议顺序：** 5090 → Thor 运控 →（手动）相机 → Thor `hitl_thor` → PC leaders。
+
+```text
+5090:  serve_policy :5557
+Thor:  pnc bringup → cameras(手动) → ros2 launch hitl_dagger hitl_thor.launch.py
+PC:    ros2 launch teleop_bringup factr_leader_zmq.launch.py thor_zmq:=tcp://<thor>:5600
+```
+
+---
+
+## 首次同步 / 编译（Thor）
+
+```bash
+cd /data/ros2-teleop-gento
+git checkout factr_teleop_gento
+git pull --ff-only
+
+source /opt/ros/jazzy/setup.bash
+source /data/wbc/install/setup.bash   # robot_msgs；路径按机载
+cd ros2_ws
+colcon build --symlink-install --packages-up-to \
+  teleop_zmq_gateway hitl_dagger policy_mpc_client wbc_robot_bridge teleop_bringup
+source install/setup.bash
+```
+
+主臂 PC 同样 `git pull` 后：
+
+```bash
+cd /data/coding/tianji/factr_teleop_uni/ros2_ws
+source /opt/ros/humble/setup.bash
+source /data/coding/tianji/wbc_python/install/setup.bash
+colcon build --symlink-install --packages-up-to teleop_zmq_gateway teleop_bringup factr_leader
+source install/setup.bash
+```
 
 ---
 
@@ -25,7 +58,7 @@ PI05_PYTHON=/mnt/sdb/wzh/workspace/models/pi05/openpi/.venv/bin/python \
   --warmup
 ```
 
-期望：监听 `:5557`（Thor / PC 用 `tcp://192.168.201.253:5557`，按实网 IP 改）。
+期望：监听 `:5557`（Thor 用 `tcp://192.168.201.253:5557`，按实网 IP 改）。
 
 ---
 
@@ -43,101 +76,88 @@ source ~/wbc_ws/x_wbc/install/setup.bash
 
 ---
 
-## 2. Thor — 相机（launch **不会**自动起相机）
-
-另开终端：
+## 2. Thor — 相机（手动，launch **不**代起）
 
 ```bash
 /data/runtime-left-wired/remote_inference_async/ensure_cameras.sh
 ```
 
-话题（默认）：
-
-- `/head_d435/camera/color/image_raw`
-- `/left_wrist_d405/camera/color/image_raw`
-- `/right_wrist_d405/camera/color/image_raw`
+话题（默认）：`/head_d435/...`、`/left_wrist_d405/...`、`/right_wrist_d405/...`。  
+`hitl_thor` 内 `camera_topic_check` 若缺图只 **WARN**，不 FATAL、不代起相机。
 
 ---
 
-## 3. Thor — 推理客户端 `policy_mpc_client`
+## 3. Thor — HITL 一键（arbiter + bridge + policy + ZMQ server）
 
-工作区：`/data/hitl_policy_mpc_ws`（已同步编译）。**不要**用 `run_wired.sh`。
+工作区：`/data/ros2-teleop-gento/ros2_ws`。**不要** `./run_wired.sh mpc`。
 
 ```bash
 source /opt/ros/jazzy/setup.bash
 source /data/wbc/install/setup.bash
-source /data/hitl_policy_mpc_ws/install/setup.bash
+source /data/ros2-teleop-gento/ros2_ws/install/setup.bash
 
-export ROS_DOMAIN_ID=21          # 必须与 PC 一致
 export INFERENCE_ENDPOINT=tcp://192.168.201.253:5557
 
-ros2 launch policy_mpc_client policy_mpc_client.launch.py \
-  skip_cameras:=false \
-  inference_endpoint:=$INFERENCE_ENDPOINT
+# 键盘需要 TTY：从 PC 用 ssh -t user@6.6.7.101
+ros2 launch hitl_dagger hitl_thor.launch.py \
+  inference_endpoint:=$INFERENCE_ENDPOINT \
+  zmq_bind:=tcp://0.0.0.0:5600 \
+  robot_profile:=thor
 ```
 
 说明：
 
-- `skip_cameras:=false`：真机要图；`true` 仅无图冒烟。
-- 订阅 `/skye/control_mode`：仅 `AUTONOMOUS` 时发 `/control/trajectory`。
+- 初始 `AUTONOMOUS`；arbiter **本机** 切 WBC `TRAJECTORY`
+- `policy_mpc_client` 仅 `AUTONOMOUS` 发 `/control/trajectory`
+- ZMQ `:5600` 收 PC 主臂 → `/skye/teleop_*`；回传 `/follower/*/joint_states`
+- 键盘（本机 SSH）：`q` 接管 → 等 SYNCED → `e` 遥操 → `w` 交还
 
 ---
 
-## 4. 主臂 PC
-
-每个终端先：
+## 4. 主臂 PC — leaders + ZMQ client
 
 ```bash
 conda deactivate
 source /opt/ros/humble/setup.bash
-source /data/coding/tianji/wbc_python/install/setup.bash   # robot_msgs；路径按本机
+source /data/coding/tianji/wbc_python/install/setup.bash
 source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
-export ROS_DOMAIN_ID=21
-```
 
-### 终端 A — leaders + bridge
-
-```bash
-export SIDE=dual   # 或 left / right
 export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 若 clock-sync 需要
+export SIDE=dual
 
-ros2 launch teleop_bringup factr_wbc.launch.py \
+ros2 launch teleop_bringup factr_leader_zmq.launch.py \
   leader_device:=device_a \
   side:=$SIDE \
-  connect_on_startup:=true \
-  sync_diagnostics:=true \
-  hitl_enable:=true
+  thor_zmq:=tcp://6.6.7.101:5600
 ```
 
-期望：remap 到 `/skye/teleop_...`；HITL 下 bridge **不**自动抢 `JOINT_DIRECT`（由 arbiter 切模式）。
-
-### 终端 B — arbiter
-
-```bash
-ros2 launch hitl_dagger hitl_dagger.launch.py \
-  robot_profile:=thor \
-  enable_recorder:=false
-```
-
-期望：初始 `AUTONOMOUS`；arbiter 将 WBC 切到 `TRAJECTORY`。  
-**不要**起 `pub_dummy_policy_chunk`（MPC 路径不用 `/skye/policy_action`）。
+**不要**再起 PC 上的 `factr_wbc.launch.py` + `hitl_dagger.launch.py`（旧跨机 DDS 路径，仅作回退）。
 
 ---
 
 ## 5. 快速验收
 
+**在 Thor：**
+
 ```bash
+ros2 service list | grep switch_control_mode
+# 期望: /control/switch_control_mode
+
 ros2 topic echo /skye/control_mode
 # mode: AUTONOMOUS
 
 ros2 topic hz /control/trajectory
 # AUTONOMOUS 应有流；takeover 后应停
-
-# 键盘（若已起 hitl_keyboard）：q 接管 → 等 SYNCED → e 遥操 → w 交还
 ```
 
-| 动作 | 命令 / 键 | 期望 |
-|------|-----------|------|
-| 接管同步 | `q` / `takeover` | `HANDOVER_SYNC`；trajectory 停 |
-| 进入遥操 | `e` / `enter_teleop` | `HUMAN`；主臂可动从臂 |
-| 交还策略 | `w` / `return` | `AUTONOMOUS`；trajectory 恢复 |
+| 动作 | 键（Thor SSH） | 期望 |
+|------|----------------|------|
+| 接管同步 | `q` | `HANDOVER_SYNC`；trajectory 停 |
+| 进入遥操 | `e` | `HUMAN`；主臂拖动从臂跟 |
+| 交还策略 | `w` | `AUTONOMOUS`；trajectory 恢复 |
+
+---
+
+## 旧路径（回退）
+
+PC 跑 bridge+arbiter、跨机 DDS：见 [运控wbc_hitl.md](./运控wbc_hitl.md) fallback。新部署优先本页。

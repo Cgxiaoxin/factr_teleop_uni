@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+import numpy as np
+
+from teleop_zmq_gateway.protocol import (
+    MSG_CMD,
+    MSG_HEARTBEAT,
+    MSG_STATE,
+    decode_cmd,
+    decode_heartbeat,
+    decode_state,
+    encode_cmd,
+    encode_heartbeat,
+    encode_state,
+)
+
+
+def test_cmd_roundtrip():
+    q = np.linspace(0, 1, 7, dtype=np.float32)
+    blob = encode_cmd("left", 123, q, 0.5)
+    fr = decode_cmd(blob)
+    assert fr.side == "left" and fr.t_ns == 123 and fr.gripper == 0.5
+    assert fr.msg_type == MSG_CMD
+    np.testing.assert_allclose(fr.q, q)
+
+
+def test_state_roundtrip():
+    pos = np.zeros(7, np.float32)
+    blob = encode_state("right", 9, ["j0", "j1", "j2", "j3", "j4", "j5", "j6"], pos)
+    fr = decode_state(blob)
+    assert fr.side == "right" and fr.t_ns == 9
+    assert fr.msg_type == MSG_STATE
+    assert list(fr.names) == [f"j{i}" for i in range(7)]
+    np.testing.assert_allclose(fr.positions, pos)
+
+
+def test_heartbeat_roundtrip():
+    blob = encode_heartbeat(42)
+    fr = decode_heartbeat(blob)
+    assert fr.msg_type == MSG_HEARTBEAT and fr.t_ns == 42

@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Pure JointState ↔ ZMQ frame mappers (no rclpy)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import List, Optional, Sequence
+
+import numpy as np
+
+from teleop_zmq_gateway.protocol import CMD_N_Q, CmdFrame, StateFrame
+
+
+def default_arm_names(side: str) -> List[str]:
+    prefix = "l" if side == "left" else "r"
+    return [f"{prefix}_j{i}" for i in range(1, 8)]
+
+
+@dataclass(frozen=True)
+class JointStateView:
+    """Minimal JointState fields used by the gateway."""
+
+    names: List[str]
+    positions: List[float]
+    stamp_sec: int
+    stamp_nanosec: int
+
+
+def ns_to_stamp(t_ns: int) -> tuple[int, int]:
+    t_ns = int(t_ns)
+    return t_ns // 1_000_000_000, t_ns % 1_000_000_000
+
+
+def stamp_to_ns(stamp_sec: int, stamp_nanosec: int) -> int:
+    return int(stamp_sec) * 1_000_000_000 + int(stamp_nanosec)
+
+
+def cmd_to_arm_joint_state(
+    frame: CmdFrame, names: Optional[Sequence[str]] = None
+) -> JointStateView:
+    if frame.q.size != CMD_N_Q:
+        raise ValueError(f"arm q must be {CMD_N_Q}")
+    use_names = list(names) if names is not None else default_arm_names(frame.side)
+    if len(use_names) != CMD_N_Q:
+        raise ValueError("names must have length 7")
+    sec, nsec = ns_to_stamp(frame.t_ns)
+    return JointStateView(
+        names=use_names,
+        positions=[float(x) for x in frame.q.tolist()],
+        stamp_sec=sec,
+        stamp_nanosec=nsec,
+    )
+
+
+def cmd_to_gripper_joint_state(frame: CmdFrame) -> JointStateView:
+    sec, nsec = ns_to_stamp(frame.t_ns)
+    return JointStateView(
+        names=[],
+        positions=[float(frame.gripper)],
+        stamp_sec=sec,
+        stamp_nanosec=nsec,
+    )
+
+
+def joint_state_to_state_frame(
+    side: str,
+    names: Sequence[str],
+    positions: Sequence[float],
+    stamp_sec: int,
+    stamp_nanosec: int,
+) -> StateFrame:
+    pos = np.asarray(positions, dtype=np.float32).reshape(-1)
+    name_list = list(names) if names else default_arm_names(side)[: pos.size]
+    if len(name_list) != pos.size:
+        # Prefer positions length; pad/truncate names to match.
+        defaults = default_arm_names(side)
+        if pos.size <= len(defaults):
+            name_list = list(defaults[: pos.size])
+        else:
+            name_list = [f"j{i}" for i in range(pos.size)]
+    return StateFrame(
+        side=side,
+        t_ns=stamp_to_ns(stamp_sec, stamp_nanosec),
+        names=name_list,
+        positions=pos,
+    )
+
+
+def state_frame_to_joint_state(frame: StateFrame) -> JointStateView:
+    sec, nsec = ns_to_stamp(frame.t_ns)
+    return JointStateView(
+        names=list(frame.names),
+        positions=[float(x) for x in frame.positions.tolist()],
+        stamp_sec=sec,
+        stamp_nanosec=nsec,
+    )
+
+
+def arm_joint_state_to_cmd_parts(
+    side: str,
+    positions: Sequence[float],
+    gripper: float,
+    stamp_sec: int,
+    stamp_nanosec: int,
+) -> tuple[str, int, np.ndarray, float]:
+    """Pack leader arm+gripper samples into encode_cmd arguments."""
+    q = np.asarray(positions, dtype=np.float32).reshape(-1)
+    if q.size != CMD_N_Q:
+        raise ValueError(f"arm command must have {CMD_N_Q} positions, got {q.size}")
+    return side, stamp_to_ns(stamp_sec, stamp_nanosec), q, float(gripper)

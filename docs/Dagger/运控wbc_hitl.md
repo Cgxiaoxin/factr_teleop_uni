@@ -29,7 +29,18 @@ HITL on (MPC 默认):
   /skye/control_mode ──► client 门控（非 AUTONOMOUS 停发 trajectory / 停 apply）
 ```
 
-## 三机启动速查（MPC AUTONOMOUS）
+## 推荐拓扑（Thor 收拢 + PC ZMQ，2026-11-30）
+
+跨机遥操改 ZMQ，避免 Humble↔Jazzy DDS。详见 [new_启动文档.md](./new_启动文档.md) 与
+[../superpowers/specs/2026-11-30-hitl-thor-zmq-deploy-design.md](../superpowers/specs/2026-11-30-hitl-thor-zmq-deploy-design.md)。
+
+```text
+5090:  serve_policy :5557
+Thor:  pnc → (手动相机) → ros2 launch hitl_dagger hitl_thor.launch.py
+PC:    ros2 launch teleop_bringup factr_leader_zmq.launch.py thor_zmq:=tcp://<thor>:5600
+```
+
+## 旧三机 DDS 启动速查（fallback）
 
 ```text
 5090:

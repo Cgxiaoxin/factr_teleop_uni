@@ -1,0 +1,216 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Thor-side ZMQ gateway: bind ROUTER, bridge ROS teleop/state."""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Dict, Optional
+
+import rclpy
+from rclpy.node import Node
+from rclpy.qos import (
+    DurabilityPolicy,
+    HistoryPolicy,
+    QoSProfile,
+    ReliabilityPolicy,
+)
+from sensor_msgs.msg import JointState
+
+from teleop_zmq_gateway.protocol import (
+    MSG_CMD,
+    MSG_HEARTBEAT,
+    decode_cmd,
+    encode_heartbeat,
+    encode_state,
+    peek_msg_type,
+)
+from teleop_zmq_gateway.ros_map import (
+    cmd_to_arm_joint_state,
+    cmd_to_gripper_joint_state,
+    joint_state_to_state_frame,
+)
+from teleop_zmq_gateway.watchdog import is_stale
+
+try:
+    import zmq
+except ImportError as exc:  # pragma: no cover
+    raise SystemExit("pyzmq is required for teleop_zmq_server") from exc
+
+
+CMD_QOS = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=1,
+    reliability=ReliabilityPolicy.BEST_EFFORT,
+)
+STATE_QOS = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=1,
+    reliability=ReliabilityPolicy.BEST_EFFORT,
+)
+
+
+class GatewayServerNode(Node):
+    def __init__(self) -> None:
+        super().__init__("teleop_zmq_server")
+        self.declare_parameter("zmq_bind", "tcp://0.0.0.0:5600")
+        self.declare_parameter("max_cmd_age_ms", 100.0)
+        self.declare_parameter("heartbeat_hz", 10.0)
+        self.declare_parameter("poll_hz", 500.0)
+        self.declare_parameter("link_timeout_ms", 500.0)
+        self.declare_parameter("state_sides", ["left", "right"])
+
+        bind = str(self.get_parameter("zmq_bind").value)
+        self._max_cmd_age_ns = int(
+            float(self.get_parameter("max_cmd_age_ms").value) * 1e6
+        )
+        self._link_timeout_ns = int(
+            float(self.get_parameter("link_timeout_ms").value) * 1e6
+        )
+        sides = [str(s) for s in self.get_parameter("state_sides").value]
+
+        self._ctx = zmq.Context.instance()
+        self._sock = self._ctx.socket(zmq.ROUTER)
+        self._sock.setsockopt(zmq.LINGER, 0)
+        self._sock.setsockopt(zmq.RCVHWM, 10)
+        self._sock.setsockopt(zmq.SNDHWM, 10)
+        self._sock.bind(bind)
+        self._lock = threading.Lock()
+        self._client_id: Optional[bytes] = None
+        self._last_rx_ns = 0
+
+        self._arm_pub = {
+            side: self.create_publisher(
+                JointState, f"/skye/teleop_action_{side}", CMD_QOS
+            )
+            for side in ("left", "right")
+        }
+        self._grip_pub = {
+            side: self.create_publisher(
+                JointState, f"/skye/teleop_gripper_{side}", CMD_QOS
+            )
+            for side in ("left", "right")
+        }
+        for side in sides:
+            self.create_subscription(
+                JointState,
+                f"/follower/{side}/joint_states",
+                lambda msg, s=side: self._on_follower_state(s, msg),
+                STATE_QOS,
+            )
+
+        poll_hz = max(50.0, float(self.get_parameter("poll_hz").value))
+        hb_hz = max(1.0, float(self.get_parameter("heartbeat_hz").value))
+        self.create_timer(1.0 / poll_hz, self._poll_zmq)
+        self.create_timer(1.0 / hb_hz, self._send_heartbeat)
+
+        self.get_logger().info(f"teleop_zmq_server bound on {bind}")
+
+    def _view_to_msg(self, view) -> JointState:
+        msg = JointState()
+        msg.header.stamp.sec = view.stamp_sec
+        msg.header.stamp.nanosec = view.stamp_nanosec
+        msg.name = list(view.names)
+        msg.position = list(view.positions)
+        return msg
+
+    def _link_up(self) -> bool:
+        if self._client_id is None or self._last_rx_ns <= 0:
+            return False
+        return not is_stale(time.time_ns(), self._last_rx_ns, self._link_timeout_ns)
+
+    def _poll_zmq(self) -> None:
+        while True:
+            with self._lock:
+                try:
+                    parts = self._sock.recv_multipart(flags=zmq.NOBLOCK)
+                except zmq.Again:
+                    break
+            if len(parts) < 2:
+                continue
+            identity, blob = parts[0], parts[-1]
+            if not blob:
+                continue
+            self._client_id = identity
+            self._last_rx_ns = time.time_ns()
+            try:
+                msg_type = peek_msg_type(blob)
+            except ValueError as exc:
+                self.get_logger().warning(
+                    f"bad zmq frame: {exc}", throttle_duration_sec=2.0
+                )
+                continue
+            if msg_type == MSG_HEARTBEAT:
+                continue
+            if msg_type != MSG_CMD:
+                continue
+            try:
+                frame = decode_cmd(blob)
+            except ValueError as exc:
+                self.get_logger().warning(
+                    f"bad cmd frame: {exc}", throttle_duration_sec=2.0
+                )
+                continue
+            now = time.time_ns()
+            if is_stale(now, frame.t_ns, self._max_cmd_age_ns):
+                self.get_logger().warning(
+                    f"drop stale cmd side={frame.side} age_ms="
+                    f"{(now - frame.t_ns) / 1e6:.1f}",
+                    throttle_duration_sec=1.0,
+                )
+                continue
+            arm = cmd_to_arm_joint_state(frame)
+            grip = cmd_to_gripper_joint_state(frame)
+            self._arm_pub[frame.side].publish(self._view_to_msg(arm))
+            self._grip_pub[frame.side].publish(self._view_to_msg(grip))
+
+    def _on_follower_state(self, side: str, msg: JointState) -> None:
+        if not self._link_up():
+            return
+        frame = joint_state_to_state_frame(
+            side,
+            list(msg.name),
+            list(msg.position),
+            int(msg.header.stamp.sec),
+            int(msg.header.stamp.nanosec),
+        )
+        blob = encode_state(frame.side, frame.t_ns, frame.names, frame.positions)
+        self._send_to_client(blob)
+
+    def _send_heartbeat(self) -> None:
+        self._send_to_client(encode_heartbeat(time.time_ns()))
+
+    def _send_to_client(self, blob: bytes) -> None:
+        if self._client_id is None:
+            return
+        with self._lock:
+            try:
+                self._sock.send_multipart([self._client_id, blob], flags=zmq.NOBLOCK)
+            except zmq.Again:
+                self.get_logger().warning(
+                    "zmq send backpressure", throttle_duration_sec=2.0
+                )
+
+    def destroy_node(self) -> bool:
+        with self._lock:
+            try:
+                self._sock.close(0)
+            except Exception:  # noqa: BLE001
+                pass
+        return super().destroy_node()
+
+
+def main(args=None) -> None:
+    rclpy.init(args=args)
+    node = GatewayServerNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
+if __name__ == "__main__":
+    main()

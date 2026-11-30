@@ -1,0 +1,166 @@
+"""PC-side FACTR leaders + ZMQ client (no bridge / arbiter)."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from ament_index_python.packages import get_package_prefix, get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, OpaqueFunction, SetEnvironmentVariable
+from launch.substitutions import LaunchConfiguration
+from launch_ros.actions import Node
+
+from factr_leader.config import load_config
+from teleop_mapping import JointMapping
+import yaml
+
+
+def _default_thor_zmq() -> str:
+    return os.environ.get("TELEOP_ZMQ_ENDPOINT", "tcp://6.6.7.101:5600")
+
+
+def _sync_remote_clock(host: str, max_skew: str) -> None:
+    script = Path(get_package_prefix("teleop_bringup")) / "lib/teleop_bringup/sync_remote_clock.py"
+    if not script.is_file():
+        script = Path(__file__).resolve().parents[1] / "scripts/sync_remote_clock.py"
+    cmd = [
+        sys.executable,
+        str(script),
+        "--host",
+        host,
+        "--max-skew",
+        max_skew,
+        "--warn-only",
+    ]
+    print(f"[factr_leader_zmq] syncing remote clock via: {' '.join(cmd)}", flush=True)
+    subprocess.run(cmd, check=False)
+
+
+def _setup(context):
+    def arg(name):
+        return LaunchConfiguration(name).perform(context)
+
+    device = arg("leader_device")
+    sides = ("left", "right") if arg("side") == "dual" else (arg("side"),)
+    leader_share = Path(get_package_share_directory("factr_leader"))
+    share = Path(get_package_share_directory("teleop_bringup"))
+    pairing = Path(
+        arg("pairing_config")
+        or share / "config/factr_wbc" / f"{device}_wbc_thor.yaml"
+    )
+    if not pairing.is_file():
+        raise ValueError(
+            f"Pairing configuration not found for {device}: {pairing}. "
+            "Set pairing_config for this leader device."
+        )
+    pairing_data = yaml.safe_load(pairing.read_text())
+    if not isinstance(pairing_data, dict):
+        raise ValueError("pairing_config must be a YAML mapping")
+
+    configs = []
+    for side in sides:
+        config = Path(
+            arg(f"{side}_config")
+            or leader_share / "config" / device / f"grav_comp_m6_{side}.yaml"
+        )
+        if not config.is_absolute():
+            config = leader_share / config
+        load_config(config, require_runtime=True)
+        key = f"factr_leader_{side}"
+        if key not in pairing_data:
+            raise ValueError(f"pairing_config missing {key}")
+        sync = pairing_data[key]["ros__parameters"]
+        calibration = JointMapping(
+            sync["sync_joint_order"], sync["sync_joint_signs"], sync["sync_joint_offsets"]
+        )
+        if len(calibration.order) != 7:
+            raise ValueError("FACTR M6 synchronization requires seven joints")
+        configs.append((side, str(config)))
+
+    actions = []
+    if arg("sync_remote_clock") == "true":
+        _sync_remote_clock(arg("remote_clock_host"), arg("remote_clock_max_skew"))
+
+    if not os.environ.get("FASTRTPS_DEFAULT_PROFILES_FILE"):
+        actions.append(
+            SetEnvironmentVariable(
+                "FASTRTPS_DEFAULT_PROFILES_FILE",
+                str(share / "config/fastrtps_teleop.xml"),
+            )
+        )
+
+    for side, config in configs:
+        actions.append(
+            Node(
+                package="factr_leader",
+                executable="factr_leader_driver",
+                name=f"factr_leader_{side}",
+                arguments=["--side", side],
+                parameters=[
+                    str(pairing),
+                    {
+                        "config_path": config,
+                        "sync_diagnostics": arg("sync_diagnostics") == "true",
+                        "temperature_publish_rate_hz": float(
+                            arg("temperature_publish_rate_hz")
+                        ),
+                    },
+                ],
+                remappings=[
+                    ("/joint_state", f"/follower/{side}/joint_states"),
+                    ("/joint_control", f"/skye/teleop_action_{side}"),
+                    ("/joint_move", f"/{side}_joint_move"),
+                    ("/leader_arm/current_state", f"/{side}_leader_arm/current_state"),
+                    (
+                        "/leader_arm/target_joint_state",
+                        f"/{side}_leader_arm/target_joint_state",
+                    ),
+                    ("/gripper/ctrl", f"/skye/teleop_gripper_{side}"),
+                ],
+                output="screen",
+            )
+        )
+
+    actions.append(
+        Node(
+            package="teleop_zmq_gateway",
+            executable="teleop_zmq_client",
+            name="teleop_zmq_client",
+            output="screen",
+            parameters=[{"thor_zmq": arg("thor_zmq")}],
+        )
+    )
+    print(
+        "[factr_leader_zmq] leaders + ZMQ client only "
+        f"(thor_zmq={arg('thor_zmq')}); no bridge/arbiter on PC.",
+        flush=True,
+    )
+    return actions
+
+
+def generate_launch_description():
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument(
+                "leader_device",
+                default_value="device_a",
+                choices=["device_a", "device_b"],
+            ),
+            DeclareLaunchArgument(
+                "side", default_value="dual", choices=["left", "right", "dual"]
+            ),
+            DeclareLaunchArgument("thor_zmq", default_value=_default_thor_zmq()),
+            DeclareLaunchArgument("pairing_config", default_value=""),
+            DeclareLaunchArgument("left_config", default_value=""),
+            DeclareLaunchArgument("right_config", default_value=""),
+            DeclareLaunchArgument("sync_diagnostics", default_value="true"),
+            DeclareLaunchArgument("temperature_publish_rate_hz", default_value="1.0"),
+            DeclareLaunchArgument("sync_remote_clock", default_value="true"),
+            DeclareLaunchArgument("remote_clock_host", default_value="user@6.6.7.101"),
+            DeclareLaunchArgument("remote_clock_max_skew", default_value="0.15"),
+            OpaqueFunction(function=_setup),
+        ]
+    )
