@@ -43,18 +43,45 @@ def encode_rgb_jpeg(rgb: np.ndarray, quality: int) -> tuple[bytes, int, int]:
 
 
 def image_msg_to_rgb(message) -> np.ndarray:
+    """Convert common RealSense/GMSL ROS encodings to contiguous RGB8."""
     height = int(message.height)
     width = int(message.width)
-    encoding = str(message.encoding).lower()
+    if width <= 0 or height <= 0:
+        raise ValueError(f"invalid image dimensions: {width}x{height}")
+    encoding = str(message.encoding).strip().lower()
+    # channels, optional OpenCV conversion code to RGB
+    formats: dict[str, tuple[int, int | None]] = {
+        "rgb8": (3, None),
+        "bgr8": (3, None),  # handled below without cv2
+        "mono8": (1, None),
+        "yuv422_yuy2": (2, "yuv2rgb_yuy2"),
+        "yuy2": (2, "yuv2rgb_yuy2"),
+        "yuyv": (2, "yuv2rgb_yuy2"),
+    }
+    if encoding not in formats:
+        raise RuntimeError(f"unsupported camera encoding {message.encoding!r}")
+    channels, conversion = formats[encoding]
+    packed_row_bytes = width * channels
+    step = int(message.step) if int(getattr(message, "step", 0) or 0) > 0 else packed_row_bytes
+    if step < packed_row_bytes:
+        raise ValueError(f"image step {step} < packed row {packed_row_bytes}")
     raw = np.frombuffer(message.data, dtype=np.uint8)
+    required = step * height
+    if raw.size < required:
+        raise ValueError(f"image payload truncated: got {raw.size}, need {required}")
+    packed = raw[:required].reshape(height, step)[:, :packed_row_bytes]
     if encoding == "rgb8":
-        return raw.reshape(height, width, 3).copy()
+        return packed.reshape(height, width, 3).copy()
     if encoding == "bgr8":
-        return raw.reshape(height, width, 3)[:, :, ::-1].copy()
+        return packed.reshape(height, width, 3)[:, :, ::-1].copy()
     if encoding == "mono8":
-        gray = raw.reshape(height, width)
+        gray = packed.reshape(height, width)
         return np.stack((gray, gray, gray), axis=-1)
-    raise RuntimeError(f"unsupported camera encoding {message.encoding!r}")
+    # YUY2 family — same as wired ros_camera.py, but emit RGB for JPEG.
+    import cv2
+
+    yuy2 = packed.reshape(height, width, 2)
+    return cv2.cvtColor(yuy2, cv2.COLOR_YUV2RGB_YUY2)
 
 
 def parse_ros_camera_specs(specs: list[str]) -> dict[str, str]:
