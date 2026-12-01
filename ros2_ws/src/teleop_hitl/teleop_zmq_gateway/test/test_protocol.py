@@ -5,12 +5,15 @@ from teleop_zmq_gateway.protocol import (
     MSG_CMD,
     MSG_HEARTBEAT,
     MSG_STATE,
+    MSG_TOPIC,
     decode_cmd,
     decode_heartbeat,
     decode_state,
+    decode_topic,
     encode_cmd,
     encode_heartbeat,
     encode_state,
+    encode_topic,
 )
 
 
@@ -37,3 +40,19 @@ def test_heartbeat_roundtrip():
     blob = encode_heartbeat(42)
     fr = decode_heartbeat(blob)
     assert fr.msg_type == MSG_HEARTBEAT and fr.t_ns == 42
+
+
+def test_topic_roundtrip():
+    blob = encode_topic("left", 99, 4, "SYNCED")
+    fr = decode_topic(blob)
+    assert fr.msg_type == MSG_TOPIC
+    assert fr.side == "left" and fr.t_ns == 99 and fr.topic_id == 4
+    assert fr.data == "SYNCED"
+
+
+def test_topic_rejects_oversized():
+    try:
+        encode_topic("left", 1, 1, "x" * 2000)
+        assert False, "expected ValueError"
+    except ValueError:
+        pass

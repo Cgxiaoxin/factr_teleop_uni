@@ -1,14 +1,62 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Pure JointState ↔ ZMQ frame mappers (no rclpy)."""
+"""Pure JointState ↔ ZMQ frame mappers (no rclpy) + MSG_TOPIC id table."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import List, Optional, Sequence
 
 import numpy as np
 
 from teleop_zmq_gateway.protocol import CMD_N_Q, CmdFrame, StateFrame
+
+# Direction convention (MSG_TOPIC ids):
+#   Thor→PC: ids 1–3 (mode switch commands)
+#   PC→Thor: ids 4–5 (teleop state, sync progress)
+
+TOPIC_MODE_SWITCH_SYNC = 1  # /mode/switch_sync
+TOPIC_MODE_SWITCH_TELEOP = 2  # /mode/switch_teleop
+TOPIC_MODE_SWITCH_STOP = 3  # /mode/switch_stop
+TOPIC_TELEOP_STATE = 4  # /teleop/state
+TOPIC_SYNC_PROGRESS = 5  # /leader_arm/{side}/sync_progress (side有效)
+
+_MODE_ID_TO_PATH: dict[int, str] = {
+    TOPIC_MODE_SWITCH_SYNC: "/mode/switch_sync",
+    TOPIC_MODE_SWITCH_TELEOP: "/mode/switch_teleop",
+    TOPIC_MODE_SWITCH_STOP: "/mode/switch_stop",
+}
+
+_PATH_TO_ID_SIDE: dict[str, tuple[int, str]] = {
+    "/mode/switch_sync": (TOPIC_MODE_SWITCH_SYNC, "left"),
+    "/mode/switch_teleop": (TOPIC_MODE_SWITCH_TELEOP, "left"),
+    "/mode/switch_stop": (TOPIC_MODE_SWITCH_STOP, "left"),
+    "/teleop/state": (TOPIC_TELEOP_STATE, "left"),
+}
+
+_SYNC_PROGRESS_RE = re.compile(r"^/leader_arm/(left|right)/sync_progress$")
+
+
+def topic_id_to_ros_path(topic_id: int, side: str) -> str:
+    if topic_id in _MODE_ID_TO_PATH:
+        return _MODE_ID_TO_PATH[topic_id]
+    if topic_id == TOPIC_TELEOP_STATE:
+        return "/teleop/state"
+    if topic_id == TOPIC_SYNC_PROGRESS:
+        if side not in ("left", "right"):
+            raise ValueError(f"side must be left|right for sync_progress, got {side!r}")
+        return f"/leader_arm/{side}/sync_progress"
+    raise ValueError(f"unknown topic_id {topic_id}")
+
+
+def ros_path_to_topic_id(path: str) -> tuple[int, str]:
+    hit = _PATH_TO_ID_SIDE.get(path)
+    if hit is not None:
+        return hit
+    m = _SYNC_PROGRESS_RE.match(path)
+    if m is not None:
+        return TOPIC_SYNC_PROGRESS, m.group(1)
+    raise ValueError(f"unknown ros topic path {path!r}")
 
 
 def default_arm_names(side: str) -> List[str]:

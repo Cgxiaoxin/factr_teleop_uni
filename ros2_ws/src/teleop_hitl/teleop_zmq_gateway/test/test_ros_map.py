@@ -3,6 +3,7 @@ import numpy as np
 
 from teleop_zmq_gateway.protocol import decode_cmd, encode_cmd
 from teleop_zmq_gateway.ros_map import (
+    TOPIC_MODE_SWITCH_SYNC,
     arm_joint_state_to_cmd_parts,
     choose_publish_stamp_ns,
     choose_state_wire_t_ns,
@@ -10,7 +11,9 @@ from teleop_zmq_gateway.ros_map import (
     cmd_to_gripper_joint_state,
     default_arm_names,
     joint_state_to_state_frame,
+    ros_path_to_topic_id,
     state_frame_to_joint_state,
+    topic_id_to_ros_path,
 )
 
 
@@ -51,3 +54,12 @@ def test_arm_joint_state_to_cmd_parts():
         "left", list(range(7)), 0.9, 0, 10
     )
     assert side == "left" and t_ns == 10 and g == 0.9 and q.shape == (7,)
+
+
+def test_mode_sync_path():
+    assert topic_id_to_ros_path(TOPIC_MODE_SWITCH_SYNC, "left") == "/mode/switch_sync"
+    assert ros_path_to_topic_id("/mode/switch_sync") == (TOPIC_MODE_SWITCH_SYNC, "left")
+
+
+def test_sync_progress_path():
+    assert topic_id_to_ros_path(5, "right") == "/leader_arm/right/sync_progress"

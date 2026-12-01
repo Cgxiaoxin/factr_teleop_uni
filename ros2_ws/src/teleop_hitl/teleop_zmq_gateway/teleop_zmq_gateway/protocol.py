@@ -7,6 +7,7 @@ Wire (little-endian)::
     CMD:       n_q:u8 | q:f32[n_q] | gripper:f32   (n_q must be 7)
     STATE:     n:u8 | positions:f32[n] | names utf-8 joined by '\\0'
     HEARTBEAT: (no body)
+    TOPIC:     topic_id:u8 | n:u16 | utf-8[n]  (n max 1024)
 """
 
 from __future__ import annotations
@@ -22,6 +23,9 @@ VERSION = 1
 MSG_CMD = 1
 MSG_STATE = 2
 MSG_HEARTBEAT = 3
+MSG_TOPIC = 4
+
+TOPIC_MAX_DATA_BYTES = 1024
 
 _SIDE_TO_U8 = {"left": 0, "right": 1}
 _U8_TO_SIDE = {0: "left", 1: "right"}
@@ -30,6 +34,8 @@ _HEADER = struct.Struct("<4sBBBQ")  # magic, ver, type, side, t_ns
 _CMD_N = struct.Struct("<B")
 _F32 = struct.Struct("<f")
 _STATE_N = struct.Struct("<B")
+_TOPIC_ID = struct.Struct("<B")
+_TOPIC_N = struct.Struct("<H")
 
 CMD_N_Q = 7
 
@@ -57,6 +63,15 @@ class HeartbeatFrame:
     t_ns: int
     side: str = "left"
     msg_type: int = MSG_HEARTBEAT
+
+
+@dataclass(frozen=True)
+class TopicFrame:
+    side: str
+    t_ns: int
+    topic_id: int
+    data: str
+    msg_type: int = MSG_TOPIC
 
 
 def _pack_header(msg_type: int, side: str, t_ns: int) -> bytes:
@@ -151,6 +166,38 @@ def decode_heartbeat(blob: bytes) -> HeartbeatFrame:
     if msg_type != MSG_HEARTBEAT:
         raise ValueError(f"expected MSG_HEARTBEAT, got {msg_type}")
     return HeartbeatFrame(t_ns=t_ns, side=side)
+
+
+def encode_topic(side: str, t_ns: int, topic_id: int, data: str) -> bytes:
+    payload = data.encode("utf-8")
+    if len(payload) > TOPIC_MAX_DATA_BYTES:
+        raise ValueError(
+            f"topic data utf-8 length must be <= {TOPIC_MAX_DATA_BYTES}, got {len(payload)}"
+        )
+    if not (0 <= int(topic_id) <= 255):
+        raise ValueError(f"topic_id must fit u8, got {topic_id}")
+    body = _TOPIC_ID.pack(int(topic_id)) + _TOPIC_N.pack(len(payload)) + payload
+    return _pack_header(MSG_TOPIC, side, t_ns) + body
+
+
+def decode_topic(blob: bytes) -> TopicFrame:
+    msg_type, side, t_ns, off = _unpack_header(blob)
+    if msg_type != MSG_TOPIC:
+        raise ValueError(f"expected MSG_TOPIC, got {msg_type}")
+    need = _TOPIC_ID.size + _TOPIC_N.size
+    if len(blob) < off + need:
+        raise ValueError("topic frame truncated")
+    (topic_id,) = _TOPIC_ID.unpack_from(blob, off)
+    off += _TOPIC_ID.size
+    (n,) = _TOPIC_N.unpack_from(blob, off)
+    off += _TOPIC_N.size
+    if n > TOPIC_MAX_DATA_BYTES:
+        raise ValueError(f"topic n exceeds max {TOPIC_MAX_DATA_BYTES}, got {n}")
+    if len(blob) < off + n:
+        raise ValueError("topic payload truncated")
+    payload = blob[off : off + n]
+    text = payload.decode("utf-8")
+    return TopicFrame(side=side, t_ns=t_ns, topic_id=int(topic_id), data=text)
 
 
 def peek_msg_type(blob: bytes) -> int:
