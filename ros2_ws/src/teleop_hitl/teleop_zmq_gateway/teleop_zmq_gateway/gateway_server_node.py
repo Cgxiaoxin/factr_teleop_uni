@@ -68,6 +68,12 @@ LATCHED_STATE_QOS = QoSProfile(
     reliability=ReliabilityPolicy.RELIABLE,
     durability=DurabilityPolicy.TRANSIENT_LOCAL,
 )
+SYNC_PROGRESS_QOS = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=10,
+    reliability=ReliabilityPolicy.RELIABLE,
+    durability=DurabilityPolicy.TRANSIENT_LOCAL,
+)
 
 _MODE_TOPIC_PATHS = (
     "/mode/switch_sync",
@@ -126,7 +132,7 @@ class GatewayServerNode(Node):
         )
         self._sync_progress_pub = {
             side: self.create_publisher(
-                String, f"/leader_arm/{side}/sync_progress", EVENT_QOS
+                String, f"/leader_arm/{side}/sync_progress", SYNC_PROGRESS_QOS
             )
             for side in ("left", "right")
         }
@@ -175,6 +181,10 @@ class GatewayServerNode(Node):
 
     def _on_mode_topic(self, path: str, msg: String) -> None:
         if not self._link_up():
+            self.get_logger().warning(
+                f"drop mode topic {path}: link down",
+                throttle_duration_sec=3.0,
+            )
             return
         topic_id, side = ros_path_to_topic_id(path)
         blob = encode_topic(side, time.time_ns(), topic_id, msg.data)
