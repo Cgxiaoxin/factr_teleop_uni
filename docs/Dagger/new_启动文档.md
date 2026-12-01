@@ -60,6 +60,14 @@ colcon build --symlink-install --packages-up-to teleop_zmq_gateway teleop_bringu
 source install/setup.bash
 ```
 
+**仅改网关协议/QoS 时（如 mode/status 桥）可只编：**
+
+```bash
+# PC 与 Thor 各执行一次，然后重启 hitl_thor / factr_leader_zmq
+colcon build --symlink-install --packages-select teleop_zmq_gateway
+source install/setup.bash
+```
+
 ---
 
 ## 0. 5090（策略服务）
@@ -173,6 +181,21 @@ ros2 launch teleop_bringup factr_leader_zmq.launch.py \
 
 **不要**再起 PC 上的 `factr_wbc.launch.py` + `hitl_dagger.launch.py`（旧跨机 DDS 路径，仅作回退）。
 
+### ZMQ 网关桥接内容（`:5600`，`TZG1`）
+
+| 方向 | 通道 | 作用 |
+|------|------|------|
+| PC → Thor | **CMD** | 主臂关节 / 夹爪 → `/skye/teleop_*` |
+| Thor → PC | **STATE** | 从臂 `joint_states` → `/follower/{side}/joint_states` |
+| 双向 | **HB** | 链路存活 |
+| Thor → PC | **mode switch** | `/mode/switch_sync|teleop|stop` → PC leader 同步状态机 |
+| PC → Thor | **teleop/state** | leader 聚合状态 → Thor arbiter 判 `SYNCED` |
+| PC → Thor | **sync_progress** | `/leader_arm/{side}/sync_progress` |
+
+**单连接：** Thor 侧 ROUTER 同一时刻只认**一个** DEALER `client_id`。勿在 PC 另开第二个连 `:5600` 的探测/调试进程，否则后连者会挤掉当前会话。
+
+**时钟：** PC `factr_leader_zmq` 启动时会尝试对 Thor 做 clock-sync（`TELEOP_REMOTE_SUDO_PASSWORD`）；线龄与 STATE 丢弃逻辑依赖发送端墙钟 + 本机发布 stamp。
+
 ---
 
 ## 5. 快速验收
@@ -195,6 +218,28 @@ ros2 topic hz /control/trajectory
 | 接管同步 | `q` | `HANDOVER_SYNC`；trajectory 停 |
 | 进入遥操 | `e` | `HUMAN`；主臂拖动从臂跟 |
 | 交还策略 | `w` | `AUTONOMOUS`；trajectory 恢复 |
+
+**`q` → 同步（ZMQ 路径，勿在 PC 手发 sync）：**
+
+Thor arbiter 发出 `/mode/switch_sync` 后，由网关桥到 PC；**不需要**在 PC 再 `ros2 topic pub /mode/switch_sync`。数秒内 PC leader 应离开 `IDLE`，日志出现 `TELEOP_SYNCING` → `SYNCED`，主臂抬至与从臂对齐。
+
+```bash
+# Thor
+ros2 topic echo /skye/control_mode --once    # takeover 后 HANDOVER_SYNC
+ros2 topic echo /teleop/state --once         # 应出现 PC leader 状态串
+
+# PC（takeover 后数秒内）
+# leader 日志：TELEOP_SYNCING / SYNCED，不应长期 IDLE
+ros2 topic hz /follower/left/joint_states     # 应有稳定频率
+```
+
+**仍失败时排查：**
+
+| 现象 | 检查 |
+|------|------|
+| 日志刷屏 `drop stale state` | PC↔Thor 时钟差；确认 gateway 启动 clock-sync；双机已编/重启 `teleop_zmq_gateway` |
+| PC 一直 `IDLE`、无 `/mode/switch_sync` | 是否第二个 ZMQ client 占用 `client_id`；仅保留一个 `factr_leader_zmq` |
+| 「缺少新鲜的大臂关节状态」 | 确认 `/follower/*/joint_states` 为 RELIABLE 且有 hz；对照 [plan](../superpowers/plans/2026-12-01-zmq-mode-bridge-qos.md) |
 
 ---
 

@@ -136,6 +136,20 @@ PC maps to the topics `factr_leader` already expects (today: `/follower/{side}/j
 - `tcp://0.0.0.0:5600` bind on Thor; PC `thor_zmq:=tcp://<thor-ip>:5600`.
 - Overridable via launch params / env (`TELEOP_ZMQ_ENDPOINT`).
 
+### 6.6 Mode / status bridge (`MSG_TOPIC`)
+
+Beyond §6.2–6.3 CMD/STATE/HB, `teleop_zmq_gateway` uses framed **`MSG_TOPIC`** (same `TZG1` / version 1) for sparse control-plane strings:
+
+| Direction | ROS topics | Role |
+|-----------|------------|------|
+| Thor → PC | `/mode/switch_sync`, `switch_teleop`, `switch_stop` | Arbiter drives PC `factr_leader` mode FSM after Thor keyboard `q` / `e` / `w` — **no** manual PC publish of `/mode/switch_sync` in production. |
+| PC → Thor | `/teleop/state` | Leader aggregate state for arbiter `SYNCED` / handover completion. |
+| PC → Thor | `/leader_arm/{left,right}/sync_progress` | Per-arm sync progress during `HANDOVER_SYNC`. |
+
+QoS matches existing consumers (mode events RELIABLE; latched `/teleop/state` RELIABLE + TRANSIENT_LOCAL on both ends). STATE freshness uses send-side wall clock on the wire and local publish stamps on PC so leaders do not reject follower states due to cross-host stamp skew. One Thor ROUTER serves one PC DEALER identity at a time.
+
+Field acceptance: Thor `q` → `HANDOVER_SYNC`; within seconds PC leaders leave IDLE and reach `SYNCED` over ZMQ alone, then `e` → HUMAN. See `docs/Dagger/new_启动文档.md` §5 and plan `docs/superpowers/plans/2026-12-01-zmq-mode-bridge-qos.md`.
+
 ---
 
 ## 7. Launch surface
