@@ -16,6 +16,10 @@ control_arbiter:
     # takeover → one switch_sync; re-sync by sending takeover again.
     sync_auto_republish: false
     min_sync_hold_s: 2.0
+    # Gate first switch_sync until JOINT_DIRECT + /follower continuous fresh.
+    sync_start_fresh_hold_s: 0.4
+    sync_start_max_wait_s: 4.0
+    sync_start_sample_stale_s: 0.05
     policy_exec_mode: mpc_trajectory
     policy_abs_legacy_jointstate: false
     wbc_switch_enable: true

@@ -84,13 +84,41 @@ def _setup(context):
     if arg("sync_remote_clock") == "true":
         _sync_remote_clock(arg("remote_clock_host"), arg("remote_clock_max_skew"))
 
-    if not os.environ.get("FASTRTPS_DEFAULT_PROFILES_FILE"):
+    # PC leaders + zmq_client only need localhost DDS. Thor Jazzy otherwise
+    # leaks /follower/*/joint_states (and /mode/*) onto the LAN; Humble then
+    # hits "sequence size exceeds remaining buffer" / stale stamps / dual pubs.
+    #
+    # Force both ROS_LOCALHOST_ONLY and a FastDDS profile with
+    # interfaceWhiteList=127.0.0.1. Custom UDPv4 without whitelist defeats
+    # ROS_LOCALHOST_ONLY (env often has LOCALHOST=0 from ROS setup).
+    # Isolate PC DDS from Thor: domain split is the reliable barrier.
+    # ROS_LOCALHOST_ONLY + FastDDS whitelist alone still leaked Thor on this LAN
+    # (custom UDP profile / discovery quirks), so CLI on domain 0 saw Thor while
+    # nodes were hard to inspect. Default pc_ros_domain_id=42 ≠ Thor's 0.
+    localhost_only = arg("ros_localhost_only") == "true"
+    pc_domain = arg("pc_ros_domain_id").strip()
+    if localhost_only:
+        actions.append(SetEnvironmentVariable("ROS_LOCALHOST_ONLY", "1"))
+        if pc_domain:
+            actions.append(SetEnvironmentVariable("ROS_DOMAIN_ID", pc_domain))
         actions.append(
             SetEnvironmentVariable(
                 "FASTRTPS_DEFAULT_PROFILES_FILE",
-                str(share / "config/fastrtps_teleop.xml"),
+                str(share / "config/fastrtps_teleop_localhost.xml"),
             )
         )
+    else:
+        actions.append(SetEnvironmentVariable("ROS_LOCALHOST_ONLY", "0"))
+        if not os.environ.get("FASTRTPS_DEFAULT_PROFILES_FILE"):
+            actions.append(
+                SetEnvironmentVariable(
+                    "FASTRTPS_DEFAULT_PROFILES_FILE",
+                    str(share / "config/fastrtps_teleop.xml"),
+                )
+            )
+
+    # Private PC topic name so Thor's /follower/* never collides with leaders.
+    follower_prefix = "/pc_follower" if localhost_only else "/follower"
 
     for side, config in configs:
         actions.append(
@@ -110,7 +138,7 @@ def _setup(context):
                     },
                 ],
                 remappings=[
-                    ("/joint_state", f"/follower/{side}/joint_states"),
+                    ("/joint_state", f"{follower_prefix}/{side}/joint_states"),
                     ("/joint_control", f"/skye/teleop_action_{side}"),
                     ("/joint_move", f"/{side}_joint_move"),
                     ("/leader_arm/current_state", f"/{side}_leader_arm/current_state"),
@@ -130,12 +158,21 @@ def _setup(context):
             executable="teleop_zmq_client",
             name="teleop_zmq_client",
             output="screen",
-            parameters=[{"thor_zmq": arg("thor_zmq")}],
+            parameters=[
+                {
+                    "thor_zmq": arg("thor_zmq"),
+                    "follower_topic_prefix": follower_prefix,
+                    "sides": list(sides),
+                }
+            ],
         )
     )
     print(
         "[factr_leader_zmq] leaders + ZMQ client only "
-        f"(thor_zmq={arg('thor_zmq')}); no bridge/arbiter on PC.",
+        f"(thor_zmq={arg('thor_zmq')}; sides={list(sides)}; "
+        f"localhost_dds={localhost_only}; "
+        f"ros_domain={pc_domain or 'inherit'}; "
+        f"follower_prefix={follower_prefix}); no bridge/arbiter on PC.",
         flush=True,
     )
     return actions
@@ -150,7 +187,13 @@ def generate_launch_description():
                 choices=["device_a", "device_b"],
             ),
             DeclareLaunchArgument(
-                "side", default_value="dual", choices=["left", "right", "dual"]
+                "side",
+                default_value="right",
+                choices=["left", "right", "dual"],
+                description=(
+                    "Which FACTR leader(s) to start. Use right for single-arm "
+                    "HITL when left is unused; dual only when both leaders run."
+                ),
             ),
             DeclareLaunchArgument("thor_zmq", default_value=_default_thor_zmq()),
             DeclareLaunchArgument("pairing_config", default_value=""),
@@ -161,6 +204,24 @@ def generate_launch_description():
             DeclareLaunchArgument("sync_remote_clock", default_value="true"),
             DeclareLaunchArgument("remote_clock_host", default_value="user@6.6.7.101"),
             DeclareLaunchArgument("remote_clock_max_skew", default_value="0.15"),
+            DeclareLaunchArgument(
+                "ros_localhost_only",
+                default_value="true",
+                choices=["true", "false"],
+                description=(
+                    "Isolate PC DDS (domain + localhost FastDDS + /pc_follower) "
+                    "so Thor Jazzy cannot collide with ZMQ-republished state."
+                ),
+            ),
+            DeclareLaunchArgument(
+                "pc_ros_domain_id",
+                default_value="42",
+                description=(
+                    "ROS_DOMAIN_ID for PC leaders+zmq_client when "
+                    "ros_localhost_only:=true. Must differ from Thor (usually 0). "
+                    "Empty string = do not override domain."
+                ),
+            ),
             OpaqueFunction(function=_setup),
         ]
     )

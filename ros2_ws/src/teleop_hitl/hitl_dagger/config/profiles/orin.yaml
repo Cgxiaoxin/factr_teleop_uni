@@ -14,3 +14,6 @@ control_arbiter:
     gripper_invert_on_driver: true
     sync_auto_republish: false
     min_sync_hold_s: 2.0
+    sync_start_fresh_hold_s: 0.4
+    sync_start_max_wait_s: 4.0
+    sync_start_sample_stale_s: 0.05

@@ -100,6 +100,8 @@ class GatewayClientNode(Node):
         self.declare_parameter("poll_hz", 500.0)
         self.declare_parameter("link_timeout_ms", 500.0)
         self.declare_parameter("sides", ["left", "right"])
+        # PC ZMQ path uses /pc_follower to avoid Thor DDS /follower/* collisions.
+        self.declare_parameter("follower_topic_prefix", "/follower")
 
         endpoint = str(self.get_parameter("thor_zmq").value)
         self._max_state_age_ns = int(
@@ -112,6 +114,9 @@ class GatewayClientNode(Node):
             float(self.get_parameter("link_timeout_ms").value) * 1e6
         )
         sides = [str(s) for s in self.get_parameter("sides").value]
+        follower_prefix = str(
+            self.get_parameter("follower_topic_prefix").value
+        ).rstrip("/") or "/follower"
 
         self._ctx = zmq.Context.instance()
         self._sock = self._ctx.socket(zmq.DEALER)
@@ -127,10 +132,15 @@ class GatewayClientNode(Node):
 
         self._state_pub = {
             side: self.create_publisher(
-                JointState, f"/follower/{side}/joint_states", STATE_QOS
+                JointState,
+                f"{follower_prefix}/{side}/joint_states",
+                STATE_QOS,
             )
             for side in sides
         }
+        self.get_logger().info(
+            f"follower state topics prefix={follower_prefix} sides={sides}"
+        )
         for side in sides:
             self.create_subscription(
                 JointState,

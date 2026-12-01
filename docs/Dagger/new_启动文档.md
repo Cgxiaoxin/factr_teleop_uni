@@ -170,16 +170,35 @@ source /data/coding/tianji/wbc_python/install/setup.bash
 source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
 
 export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 若 clock-sync 需要
-export SIDE=dual
-# 不必设 ROS_DOMAIN_ID 去对齐 Thor（遥操不走跨机 DDS）
+# 现场默认只测右臂（左臂不动 / 不接管左）：SIDE=right
+# 双臂再: export SIDE=dual
+export SIDE=right
+# 不必设 ROS_DOMAIN_ID 去对齐 Thor（遥操走 ZMQ；PC launch 自用 Domain 42）
 
 ros2 launch teleop_bringup factr_leader_zmq.launch.py \
   leader_device:=device_a \
   side:=$SIDE \
   thor_zmq:=tcp://6.6.7.101:5600
+# side:=right → 只起 factr_leader_right + zmq（只订/发右臂）
+# side:=dual  → 左右都起；不要查不存在的一侧话题
 ```
 
 **不要**再起 PC 上的 `factr_wbc.launch.py` + `hitl_dagger.launch.py`（旧跨机 DDS 路径，仅作回退）。
+
+验收隔离（**必须与 launch 同一 Domain**，默认 42）：
+
+```bash
+tr '\0' '\n' < /proc/$(pgrep -n -f teleop_zmq_client)/environ | grep -E 'DOMAIN|LOCALHOST|FASTRTPS'
+# 期望 ROS_DOMAIN_ID=42、LOCALHOST=1、fastrtps_teleop_localhost.xml
+
+export ROS_DOMAIN_ID=42
+export ROS_LOCALHOST_ONLY=1
+export FASTRTPS_DEFAULT_PROFILES_FILE=$(ros2 pkg prefix teleop_bringup)/share/teleop_bringup/config/fastrtps_teleop_localhost.xml
+ros2 node list
+# right-only 期望: teleop_zmq_client, factr_leader_right（没有 factr_leader_left）
+ros2 topic info /pc_follower/right/joint_states -v
+# Publisher count 期望 1；不要查 /pc_follower/left（right-only 下不存在）
+```
 
 ### ZMQ 网关桥接内容（`:5600`，`TZG1`）
 
@@ -221,25 +240,30 @@ ros2 topic hz /control/trajectory
 
 **`q` → 同步（ZMQ 路径，勿在 PC 手发 sync）：**
 
-Thor arbiter 发出 `/mode/switch_sync` 后，由网关桥到 PC；**不需要**在 PC 再 `ros2 topic pub /mode/switch_sync`。数秒内 PC leader 应离开 `IDLE`，日志出现 `TELEOP_SYNCING` → `SYNCED`，主臂抬至与从臂对齐。
+Thor arbiter 在 takeover 后先切 WBC/`hold_current`，等 `JOINT_DIRECT` 成功且 `/follower` 连续新鲜约 0.4s（上限 4s）再发 `/mode/switch_sync`，由网关桥到 PC；**不需要**在 PC 再 `ros2 topic pub /mode/switch_sync`。数秒内 PC leader 应离开 `IDLE`，日志出现 `TELEOP_SYNCING` → `SYNCED`，主臂抬至与从臂对齐。门控超时看 Thor 日志 `sync_start_timeout`（需 `w` 回 AUTONOMOUS 再 `q`）。
 
 ```bash
 # Thor
 ros2 topic echo /skye/control_mode --once    # takeover 后 HANDOVER_SYNC
 ros2 topic echo /teleop/state --once         # 应出现 PC leader 状态串
 
-# PC（takeover 后数秒内）
-# leader 日志：TELEOP_SYNCING / SYNCED，不应长期 IDLE
-ros2 topic hz /follower/left/joint_states     # 应有稳定频率
+# PC Domain 42（takeover 后数秒内）
+# factr_leader_right 日志：TELEOP_SYNCING / SYNCED，不应长期 IDLE
+ros2 topic hz /pc_follower/right/joint_states
 ```
+
+右臂单侧接管时：PC **只**起 `side:=right` 即可；Thor 仍可跑双臂运控，ZMQ client 会丢弃 left STATE，不要求左主臂 SYNCED。
 
 **仍失败时排查：**
 
 | 现象 | 检查 |
 |------|------|
 | 日志刷屏 `drop stale state` | PC↔Thor 时钟差；确认 gateway 启动 clock-sync；双机已编/重启 `teleop_zmq_gateway` |
-| PC 一直 `IDLE`、无 `/mode/switch_sync` | 是否第二个 ZMQ client 占用 `client_id`；仅保留一个 `factr_leader_zmq` |
-| 「缺少新鲜的大臂关节状态」 | 确认 `/follower/*/joint_states` 为 RELIABLE 且有 hz；对照 [plan](../superpowers/plans/2026-12-01-zmq-mode-bridge-qos.md) |
+| Thor `sync_start_timeout` / PC 仍 `IDLE` | WBC 模式切换后 `/follower` 是否恢复；`w` 后再 `q`；查 `sync_start_*` 参数 |
+| PC 一直 `IDLE`、无 `/mode/switch_sync` | 是否第二个 ZMQ client 占用 `client_id`；仅保留一个 `factr_leader_zmq`；或仍在 sync_start_gate 等待 |
+| 「缺少新鲜的大臂关节状态」/抬臂中途停 | Domain 42 下查 `/pc_follower/right/joint_states`（pub=1）。勿在 Domain 0 用 Thor 的 `/follower/*` 判断 |
+| `Unknown topic /pc_follower/left/...` | 当前是 `side:=right`，没有 left；查 right 或改 `SIDE=dual` |
+| `zmq topic backpressure` | 同步进度帧过大或发送拥塞；确认双方 `teleop_zmq_gateway` 已更新（`TOPIC_MAX≥4096`） |
 
 ---
 

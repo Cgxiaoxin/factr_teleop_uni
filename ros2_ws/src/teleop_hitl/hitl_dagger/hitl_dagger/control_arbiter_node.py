@@ -28,8 +28,10 @@ from hitl_dagger.chunk_continuity import (
 from hitl_dagger.control_mode import ControlArbiterLogic, ControlModeState
 from hitl_dagger.msg import ControlMode, PolicyActionChunk
 from hitl_dagger.sync_retry import DualArmSyncTracker, SyncRetryPolicy
+from hitl_dagger.sync_start_gate import SyncStartDecision, SyncStartGate
 from hitl_dagger.teleop_sync import SyncPhase, TeleopHandshake
 from hitl_dagger.wbc_mode_policy import (
+    JOINT_DIRECT,
     desired_control_mode,
     normalize_policy_exec_mode,
     policy_chunk_forward_enabled,
@@ -91,6 +93,11 @@ class ControlArbiterNode(Node):
         self.declare_parameter("wbc_rt_group", "AB")
         self.declare_parameter(
             "wbc_switch_service", "/control/switch_control_mode")
+        # After takeover: wait JOINT_DIRECT + continuous /follower freshness
+        # before first switch_sync (avoids WBC mode-switch joint_states gap).
+        self.declare_parameter("sync_start_fresh_hold_s", 0.4)
+        self.declare_parameter("sync_start_max_wait_s", 4.0)
+        self.declare_parameter("sync_start_sample_stale_s", 0.05)
 
         self._invert_gripper = bool(
             self.get_parameter("gripper_invert_on_driver").value)
@@ -170,6 +177,14 @@ class ControlArbiterNode(Node):
             backoff_s=self._sync_backoff_s,
             max_attempts=self._sync_max_attempts)
         self._arm_sync = DualArmSyncTracker()
+        self._sync_start_gate = SyncStartGate(
+            fresh_hold_s=float(
+                self.get_parameter("sync_start_fresh_hold_s").value),
+            max_wait_s=float(
+                self.get_parameter("sync_start_max_wait_s").value),
+            sample_stale_s=float(
+                self.get_parameter("sync_start_sample_stale_s").value),
+        )
         self._policy_version = ""
         self._last_target: Optional[dict] = None
         self._hold_target: Optional[dict] = None
@@ -346,18 +361,17 @@ class ControlArbiterNode(Node):
             self._player.clear()
             self._arm_sync.reset()
             self._sync_retry.reset()
+            self._sync_start_gate.arm(time.monotonic())
             self._call_hold_current(require_ack_before_teleop=False)
             self._publish_mode()
-            self._publish_mode_command("switch_sync")
-            self._sync_retry.note_sync_published(time.monotonic())
-            self._handshake.start_sync()
             republish = (
                 "auto_republish=on" if self._sync_auto_republish
                 else "auto_republish=off (re-takeover to retry)")
             self.get_logger().info(
-                "event=takeover state=HANDOVER_SYNC cmd=switch_sync; "
+                "event=takeover state=HANDOVER_SYNC; "
                 f"{republish}; follower quiet (hold_current); "
-                "waiting for SYNCED then enter_teleop")
+                "sync_start_gate armed (wait JOINT_DIRECT + follower fresh "
+                "before switch_sync)")
         elif msg.data == "enter_teleop" and self._logic.request_enter_teleop():
             if not self._handshake.aligned_ready():
                 self.get_logger().warning(
@@ -403,6 +417,7 @@ class ControlArbiterNode(Node):
         self._handshake.reset()
         self._arm_sync.reset()
         self._sync_retry.reset()
+        self._sync_start_gate.reset()
         self._player.clear()
         self._return_time = self._now_seconds()
         self._return_wall_time = time.monotonic()
@@ -481,6 +496,7 @@ class ControlArbiterNode(Node):
                       positions[JOINTS_PER_ARM:2 * JOINTS_PER_ARM]],
         }
         self._feedback_received_at = time.monotonic()
+        self._sync_start_gate.note_feedback(self._feedback_received_at)
         if (self._logic.mode() == ControlModeState.AUTONOMOUS
                 and self._return_time is not None):
             self._hold_target = self._feedback_target()
@@ -548,15 +564,51 @@ class ControlArbiterNode(Node):
         self._sync_started = None
         self._handshake.reset()
         self._sync_retry.reset()
+        self._sync_start_gate.reset()
         self._hold_target = None
         self._publish_mode()
         self.get_logger().error(f"event=sync_fail state=FAULT reason={reason}")
+
+    def _wbc_ready_for_sync_start(self) -> bool:
+        if not self._wbc_switch_enable:
+            return True
+        return self._wbc_applied_control_mode == JOINT_DIRECT
+
+    def _fire_initial_switch_sync(self, now: float) -> None:
+        self._publish_mode_command("switch_sync")
+        self._sync_retry.note_sync_published(now)
+        self._handshake.start_sync()
+        self._sync_start_gate.mark_fired()
+        self._sync_started = now
+        self.get_logger().info(
+            "event=sync_start_ready state=HANDOVER_SYNC cmd=switch_sync; "
+            "waiting for SYNCED then enter_teleop")
+
+    def _poll_sync_start_gate(self, now: float) -> bool:
+        """True if still waiting on the gate (caller should not republish)."""
+        if not self._sync_start_gate.pending:
+            return False
+        decision = self._sync_start_gate.evaluate(
+            now, wbc_ready=self._wbc_ready_for_sync_start())
+        if decision is SyncStartDecision.READY:
+            self._fire_initial_switch_sync(now)
+            return False
+        if decision is SyncStartDecision.TIMEOUT:
+            self.get_logger().warning(
+                "event=sync_start_timeout state=HANDOVER_SYNC; "
+                "JOINT_DIRECT/follower fresh not met; "
+                "return then takeover to retry (no switch_sync sent)")
+            return False
+        return True
 
     def _sync_timer_callback(self) -> None:
         if self._logic.mode() != ControlModeState.HANDOVER_SYNC:
             return
 
         now = time.monotonic()
+        if self._poll_sync_start_gate(now):
+            return
+
         aligned = self._handshake.aligned_ready()
         dual_terminal = self._arm_sync.dual_terminal()
 
