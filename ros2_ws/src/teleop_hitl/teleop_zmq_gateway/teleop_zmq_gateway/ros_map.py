@@ -9,7 +9,7 @@ from typing import List, Optional, Sequence
 
 import numpy as np
 
-from teleop_zmq_gateway.protocol import CMD_N_Q, CmdFrame, StateFrame
+from teleop_zmq_gateway.protocol import CMD_N_Q, CmdFrame, StateFrame, TopicFrame
 
 # Direction convention (MSG_TOPIC ids):
 #   Thor→PC: ids 1–3 (mode switch commands)
@@ -20,6 +20,8 @@ TOPIC_MODE_SWITCH_TELEOP = 2  # /mode/switch_teleop
 TOPIC_MODE_SWITCH_STOP = 3  # /mode/switch_stop
 TOPIC_TELEOP_STATE = 4  # /teleop/state
 TOPIC_SYNC_PROGRESS = 5  # /leader_arm/{side}/sync_progress (side有效)
+
+THOR_INBOUND_TOPIC_IDS = frozenset({TOPIC_TELEOP_STATE, TOPIC_SYNC_PROGRESS})
 
 _MODE_ID_TO_PATH: dict[int, str] = {
     TOPIC_MODE_SWITCH_SYNC: "/mode/switch_sync",
@@ -57,6 +59,13 @@ def ros_path_to_topic_id(path: str) -> tuple[int, str]:
     if m is not None:
         return TOPIC_SYNC_PROGRESS, m.group(1)
     raise ValueError(f"unknown ros topic path {path!r}")
+
+
+def dispatch_thor_inbound_topic(frame: TopicFrame) -> tuple[str, str]:
+    """PC→Thor: map MSG_TOPIC frame to (ros_path, payload data)."""
+    if frame.topic_id not in THOR_INBOUND_TOPIC_IDS:
+        raise ValueError(f"unknown inbound topic_id {frame.topic_id}")
+    return topic_id_to_ros_path(frame.topic_id, frame.side), frame.data
 
 
 def default_arm_names(side: str) -> List[str]:

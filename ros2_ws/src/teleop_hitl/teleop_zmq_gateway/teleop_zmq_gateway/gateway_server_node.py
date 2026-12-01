@@ -16,19 +16,26 @@ from rclpy.qos import (
     ReliabilityPolicy,
 )
 from sensor_msgs.msg import JointState
+from std_msgs.msg import String
 
 from teleop_zmq_gateway.protocol import (
     MSG_CMD,
     MSG_HEARTBEAT,
+    MSG_TOPIC,
+    TopicFrame,
     decode_cmd,
+    decode_topic,
     encode_heartbeat,
     encode_state,
+    encode_topic,
     peek_msg_type,
 )
 from teleop_zmq_gateway.ros_map import (
     choose_state_wire_t_ns,
     cmd_to_arm_joint_state,
     cmd_to_gripper_joint_state,
+    dispatch_thor_inbound_topic,
+    ros_path_to_topic_id,
     stamp_to_ns,
 )
 from teleop_zmq_gateway.watchdog import is_stale
@@ -49,6 +56,24 @@ STATE_QOS = QoSProfile(
     depth=1,
     reliability=ReliabilityPolicy.BEST_EFFORT,
 )
+EVENT_QOS = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=10,
+    reliability=ReliabilityPolicy.RELIABLE,
+    durability=DurabilityPolicy.VOLATILE,
+)
+LATCHED_STATE_QOS = QoSProfile(
+    history=HistoryPolicy.KEEP_LAST,
+    depth=1,
+    reliability=ReliabilityPolicy.RELIABLE,
+    durability=DurabilityPolicy.TRANSIENT_LOCAL,
+)
+
+_MODE_TOPIC_PATHS = (
+    "/mode/switch_sync",
+    "/mode/switch_teleop",
+    "/mode/switch_stop",
+)
 
 
 class GatewayServerNode(Node):
@@ -56,6 +81,7 @@ class GatewayServerNode(Node):
         super().__init__("teleop_zmq_server")
         self.declare_parameter("zmq_bind", "tcp://0.0.0.0:5600")
         self.declare_parameter("max_cmd_age_ms", 250.0)
+        self.declare_parameter("max_topic_age_ms", 2000.0)
         self.declare_parameter("heartbeat_hz", 10.0)
         self.declare_parameter("poll_hz", 500.0)
         self.declare_parameter("link_timeout_ms", 500.0)
@@ -64,6 +90,9 @@ class GatewayServerNode(Node):
         bind = str(self.get_parameter("zmq_bind").value)
         self._max_cmd_age_ns = int(
             float(self.get_parameter("max_cmd_age_ms").value) * 1e6
+        )
+        self._max_topic_age_ns = int(
+            float(self.get_parameter("max_topic_age_ms").value) * 1e6
         )
         self._link_timeout_ns = int(
             float(self.get_parameter("link_timeout_ms").value) * 1e6
@@ -92,6 +121,30 @@ class GatewayServerNode(Node):
             )
             for side in ("left", "right")
         }
+        self._teleop_state_pub = self.create_publisher(
+            String, "/teleop/state", LATCHED_STATE_QOS
+        )
+        self._sync_progress_pub = {
+            side: self.create_publisher(
+                String, f"/leader_arm/{side}/sync_progress", EVENT_QOS
+            )
+            for side in ("left", "right")
+        }
+        self._inbound_topic_pub: Dict[str, object] = {
+            "/teleop/state": self._teleop_state_pub,
+            **{
+                f"/leader_arm/{side}/sync_progress": self._sync_progress_pub[side]
+                for side in ("left", "right")
+            },
+        }
+
+        for path in _MODE_TOPIC_PATHS:
+            self.create_subscription(
+                String,
+                path,
+                lambda msg, p=path: self._on_mode_topic(p, msg),
+                EVENT_QOS,
+            )
         for side in sides:
             self.create_subscription(
                 JointState,
@@ -120,6 +173,33 @@ class GatewayServerNode(Node):
             return False
         return not is_stale(time.time_ns(), self._last_rx_ns, self._link_timeout_ns)
 
+    def _on_mode_topic(self, path: str, msg: String) -> None:
+        if not self._link_up():
+            return
+        topic_id, side = ros_path_to_topic_id(path)
+        blob = encode_topic(side, time.time_ns(), topic_id, msg.data)
+        self._send_to_client(blob)
+
+    def _publish_topic_frame(self, frame: TopicFrame) -> None:
+        try:
+            path, data = dispatch_thor_inbound_topic(frame)
+        except ValueError:
+            self.get_logger().warning(
+                f"drop unknown topic_id={frame.topic_id}",
+                throttle_duration_sec=2.0,
+            )
+            return
+        pub = self._inbound_topic_pub.get(path)
+        if pub is None:
+            self.get_logger().warning(
+                f"drop unmapped topic path={path!r}",
+                throttle_duration_sec=2.0,
+            )
+            return
+        out = String()
+        out.data = data
+        pub.publish(out)
+
     def _poll_zmq(self) -> None:
         while True:
             with self._lock:
@@ -142,6 +222,24 @@ class GatewayServerNode(Node):
                 )
                 continue
             if msg_type == MSG_HEARTBEAT:
+                continue
+            if msg_type == MSG_TOPIC:
+                try:
+                    frame = decode_topic(blob)
+                except ValueError as exc:
+                    self.get_logger().warning(
+                        f"bad topic frame: {exc}", throttle_duration_sec=2.0
+                    )
+                    continue
+                now = time.time_ns()
+                if is_stale(now, frame.t_ns, self._max_topic_age_ns):
+                    self.get_logger().warning(
+                        f"drop stale topic id={frame.topic_id} age_ms="
+                        f"{(now - frame.t_ns) / 1e6:.1f}",
+                        throttle_duration_sec=1.0,
+                    )
+                    continue
+                self._publish_topic_frame(frame)
                 continue
             if msg_type != MSG_CMD:
                 continue
