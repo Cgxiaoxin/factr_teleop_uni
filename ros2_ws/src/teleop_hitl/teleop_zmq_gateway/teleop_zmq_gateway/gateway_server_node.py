@@ -26,9 +26,10 @@ from teleop_zmq_gateway.protocol import (
     peek_msg_type,
 )
 from teleop_zmq_gateway.ros_map import (
+    choose_state_wire_t_ns,
     cmd_to_arm_joint_state,
     cmd_to_gripper_joint_state,
-    joint_state_to_state_frame,
+    stamp_to_ns,
 )
 from teleop_zmq_gateway.watchdog import is_stale
 
@@ -54,7 +55,7 @@ class GatewayServerNode(Node):
     def __init__(self) -> None:
         super().__init__("teleop_zmq_server")
         self.declare_parameter("zmq_bind", "tcp://0.0.0.0:5600")
-        self.declare_parameter("max_cmd_age_ms", 100.0)
+        self.declare_parameter("max_cmd_age_ms", 250.0)
         self.declare_parameter("heartbeat_hz", 10.0)
         self.declare_parameter("poll_hz", 500.0)
         self.declare_parameter("link_timeout_ms", 500.0)
@@ -167,14 +168,13 @@ class GatewayServerNode(Node):
     def _on_follower_state(self, side: str, msg: JointState) -> None:
         if not self._link_up():
             return
-        frame = joint_state_to_state_frame(
-            side,
-            list(msg.name),
-            list(msg.position),
-            int(msg.header.stamp.sec),
-            int(msg.header.stamp.nanosec),
+        source_ns = stamp_to_ns(
+            int(msg.header.stamp.sec), int(msg.header.stamp.nanosec)
         )
-        blob = encode_state(frame.side, frame.t_ns, frame.names, frame.positions)
+        t_ns = choose_state_wire_t_ns(source_ns, time.time_ns())
+        names = list(msg.name)
+        positions = list(msg.position)
+        blob = encode_state(side, t_ns, names, positions)
         self._send_to_client(blob)
 
     def _send_heartbeat(self) -> None:

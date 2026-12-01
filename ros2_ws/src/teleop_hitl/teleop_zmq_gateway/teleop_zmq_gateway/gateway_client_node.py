@@ -29,6 +29,8 @@ from teleop_zmq_gateway.protocol import (
 )
 from teleop_zmq_gateway.ros_map import (
     arm_joint_state_to_cmd_parts,
+    choose_publish_stamp_ns,
+    ns_to_stamp,
     state_frame_to_joint_state,
 )
 from teleop_zmq_gateway.watchdog import is_stale
@@ -59,7 +61,7 @@ class GatewayClientNode(Node):
     def __init__(self) -> None:
         super().__init__("teleop_zmq_client")
         self.declare_parameter("thor_zmq", _default_endpoint())
-        self.declare_parameter("max_state_age_ms", 100.0)
+        self.declare_parameter("max_state_age_ms", 250.0)
         self.declare_parameter("heartbeat_hz", 10.0)
         self.declare_parameter("poll_hz", 500.0)
         self.declare_parameter("link_timeout_ms", 500.0)
@@ -197,8 +199,10 @@ class GatewayClientNode(Node):
                 continue
             view = state_frame_to_joint_state(frame)
             msg = JointState()
-            msg.header.stamp.sec = view.stamp_sec
-            msg.header.stamp.nanosec = view.stamp_nanosec
+            pub_ns = choose_publish_stamp_ns(frame.t_ns, time.time_ns())
+            sec, nsec = ns_to_stamp(pub_ns)
+            msg.header.stamp.sec = sec
+            msg.header.stamp.nanosec = nsec
             msg.name = list(view.names)
             msg.position = list(view.positions)
             pub = self._state_pub.get(frame.side)

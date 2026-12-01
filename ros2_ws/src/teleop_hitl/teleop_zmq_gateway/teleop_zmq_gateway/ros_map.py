@@ -35,6 +35,18 @@ def stamp_to_ns(stamp_sec: int, stamp_nanosec: int) -> int:
     return int(stamp_sec) * 1_000_000_000 + int(stamp_nanosec)
 
 
+def choose_state_wire_t_ns(source_stamp_ns: int, send_ns: int) -> int:
+    """ZMQ STATE header age is transport age; ignore source controller stamp."""
+    del source_stamp_ns
+    return int(send_ns)
+
+
+def choose_publish_stamp_ns(frame_t_ns: int, local_now_ns: int) -> int:
+    """PC leader freshness uses local ROS/wall stamp, not Thor stamp."""
+    del frame_t_ns
+    return int(local_now_ns)
+
+
 def cmd_to_arm_joint_state(
     frame: CmdFrame, names: Optional[Sequence[str]] = None
 ) -> JointStateView:

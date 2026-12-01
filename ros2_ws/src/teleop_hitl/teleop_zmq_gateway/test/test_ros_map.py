@@ -1,15 +1,29 @@
 # SPDX-License-Identifier: Apache-2.0
 import numpy as np
 
-from teleop_zmq_gateway.protocol import encode_cmd, decode_cmd
+from teleop_zmq_gateway.protocol import decode_cmd, encode_cmd
 from teleop_zmq_gateway.ros_map import (
     arm_joint_state_to_cmd_parts,
+    choose_publish_stamp_ns,
+    choose_state_wire_t_ns,
     cmd_to_arm_joint_state,
     cmd_to_gripper_joint_state,
     default_arm_names,
     joint_state_to_state_frame,
     state_frame_to_joint_state,
 )
+
+
+def test_wire_t_ns_uses_send_clock_not_source_stamp():
+    source_stamp_ns = 1_000
+    send_ns = 5_000_000_000
+    assert choose_state_wire_t_ns(source_stamp_ns, send_ns) == send_ns
+
+
+def test_publish_stamp_uses_local_now():
+    frame_t_ns = 5_000_000_000
+    local_now = 5_000_100_000
+    assert choose_publish_stamp_ns(frame_t_ns, local_now) == local_now
 
 
 def test_cmd_to_joint_states():
