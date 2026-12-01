@@ -14,7 +14,9 @@ from teleop_zmq_gateway.ros_map import (
     cmd_to_arm_joint_state,
     cmd_to_gripper_joint_state,
     default_arm_names,
+    dispatch_pc_inbound_mode_topic,
     dispatch_thor_inbound_topic,
+    TOPIC_MODE_SWITCH_STOP,
     joint_state_to_state_frame,
     ros_path_to_topic_id,
     state_frame_to_joint_state,
@@ -95,6 +97,19 @@ def test_dispatch_thor_inbound_sync_progress():
         "/leader_arm/right/sync_progress",
         '{"ok":true}',
     )
+
+
+def test_dispatch_pc_inbound_mode_switch_stop():
+    frame = TopicFrame(
+        side="left", t_ns=1, topic_id=TOPIC_MODE_SWITCH_STOP, data="switch_stop"
+    )
+    assert dispatch_pc_inbound_mode_topic(frame) == ("/mode/switch_stop", "switch_stop")
+
+
+def test_dispatch_pc_inbound_rejects_teleop_state():
+    frame = TopicFrame(side="left", t_ns=2, topic_id=TOPIC_TELEOP_STATE, data="SYNCED")
+    with pytest.raises(ValueError, match="unknown inbound mode"):
+        dispatch_pc_inbound_mode_topic(frame)
 
 
 def test_dispatch_thor_inbound_rejects_mode_ids():

@@ -22,6 +22,9 @@ TOPIC_TELEOP_STATE = 4  # /teleop/state
 TOPIC_SYNC_PROGRESS = 5  # /leader_arm/{side}/sync_progress (side有效)
 
 THOR_INBOUND_TOPIC_IDS = frozenset({TOPIC_TELEOP_STATE, TOPIC_SYNC_PROGRESS})
+THOR_OUTBOUND_TOPIC_IDS = frozenset(
+    {TOPIC_MODE_SWITCH_SYNC, TOPIC_MODE_SWITCH_TELEOP, TOPIC_MODE_SWITCH_STOP}
+)
 
 _MODE_ID_TO_PATH: dict[int, str] = {
     TOPIC_MODE_SWITCH_SYNC: "/mode/switch_sync",
@@ -65,6 +68,13 @@ def dispatch_thor_inbound_topic(frame: TopicFrame) -> tuple[str, str]:
     """PC→Thor: map MSG_TOPIC frame to (ros_path, payload data)."""
     if frame.topic_id not in THOR_INBOUND_TOPIC_IDS:
         raise ValueError(f"unknown inbound topic_id {frame.topic_id}")
+    return topic_id_to_ros_path(frame.topic_id, frame.side), frame.data
+
+
+def dispatch_pc_inbound_mode_topic(frame: TopicFrame) -> tuple[str, str]:
+    """Thor→PC: map MSG_TOPIC mode frame to (ros_path, payload data)."""
+    if frame.topic_id not in THOR_OUTBOUND_TOPIC_IDS:
+        raise ValueError(f"unknown inbound mode topic_id {frame.topic_id}")
     return topic_id_to_ros_path(frame.topic_id, frame.side), frame.data
 
 
