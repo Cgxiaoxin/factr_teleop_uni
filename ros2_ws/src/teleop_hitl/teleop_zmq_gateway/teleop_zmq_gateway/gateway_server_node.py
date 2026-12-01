@@ -187,7 +187,14 @@ class GatewayServerNode(Node):
             )
             return
         topic_id, side = ros_path_to_topic_id(path)
-        blob = encode_topic(side, time.time_ns(), topic_id, msg.data)
+        try:
+            blob = encode_topic(side, time.time_ns(), topic_id, msg.data)
+        except (ValueError, UnicodeDecodeError) as exc:
+            self.get_logger().warning(
+                f"drop mode topic {path} zmq encode: {exc}",
+                throttle_duration_sec=2.0,
+            )
+            return
         self._send_to_client(blob)
 
     def _publish_topic_frame(self, frame: TopicFrame) -> None:
@@ -236,7 +243,7 @@ class GatewayServerNode(Node):
             if msg_type == MSG_TOPIC:
                 try:
                     frame = decode_topic(blob)
-                except ValueError as exc:
+                except (ValueError, UnicodeDecodeError) as exc:
                     self.get_logger().warning(
                         f"bad topic frame: {exc}", throttle_duration_sec=2.0
                     )
@@ -282,7 +289,14 @@ class GatewayServerNode(Node):
         t_ns = choose_state_wire_t_ns(source_ns, time.time_ns())
         names = list(msg.name)
         positions = list(msg.position)
-        blob = encode_state(side, t_ns, names, positions)
+        try:
+            blob = encode_state(side, t_ns, names, positions)
+        except ValueError as exc:
+            self.get_logger().warning(
+                f"drop follower state side={side}: {exc}",
+                throttle_duration_sec=2.0,
+            )
+            return
         self._send_to_client(blob)
 
     def _send_heartbeat(self) -> None:

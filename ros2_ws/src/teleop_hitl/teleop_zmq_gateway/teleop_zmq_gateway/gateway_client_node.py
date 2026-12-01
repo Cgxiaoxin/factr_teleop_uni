@@ -208,7 +208,14 @@ class GatewayClientNode(Node):
                 throttle_duration_sec=3.0,
             )
             return
-        blob = encode_topic("left", time.time_ns(), TOPIC_TELEOP_STATE, msg.data)
+        try:
+            blob = encode_topic("left", time.time_ns(), TOPIC_TELEOP_STATE, msg.data)
+        except (ValueError, UnicodeDecodeError) as exc:
+            self.get_logger().warning(
+                f"drop /teleop/state zmq encode: {exc}",
+                throttle_duration_sec=2.0,
+            )
+            return
         self._send_zmq(blob)
 
     def _on_sync_progress(self, side: str, msg: String) -> None:
@@ -219,7 +226,14 @@ class GatewayClientNode(Node):
             )
             return
         topic_id, _ = ros_path_to_topic_id(f"/leader_arm/{side}/sync_progress")
-        blob = encode_topic(side, time.time_ns(), topic_id, msg.data)
+        try:
+            blob = encode_topic(side, time.time_ns(), topic_id, msg.data)
+        except (ValueError, UnicodeDecodeError) as exc:
+            self.get_logger().warning(
+                f"drop sync_progress side={side} zmq encode: {exc}",
+                throttle_duration_sec=2.0,
+            )
+            return
         self._send_zmq(blob)
 
     def _publish_mode_topic(self, path: str, data: str) -> None:
@@ -281,7 +295,7 @@ class GatewayClientNode(Node):
             if msg_type == MSG_TOPIC:
                 try:
                     frame = decode_topic(blob)
-                except ValueError as exc:
+                except (ValueError, UnicodeDecodeError) as exc:
                     self.get_logger().warning(
                         f"bad topic frame: {exc}", throttle_duration_sec=2.0
                     )

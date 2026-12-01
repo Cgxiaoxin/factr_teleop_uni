@@ -7,7 +7,7 @@ Wire (little-endian)::
     CMD:       n_q:u8 | q:f32[n_q] | gripper:f32   (n_q must be 7)
     STATE:     n:u8 | positions:f32[n] | names utf-8 joined by '\\0'
     HEARTBEAT: (no body)
-    TOPIC:     topic_id:u8 | n:u16 | utf-8[n]  (n max 1024)
+    TOPIC:     topic_id:u8 | n:u16 | utf-8[n]  (n max 4096)
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ MSG_STATE = 2
 MSG_HEARTBEAT = 3
 MSG_TOPIC = 4
 
-TOPIC_MAX_DATA_BYTES = 1024
+TOPIC_MAX_DATA_BYTES = 4096
 
 _SIDE_TO_U8 = {"left": 0, "right": 1}
 _U8_TO_SIDE = {0: "left", 1: "right"}
