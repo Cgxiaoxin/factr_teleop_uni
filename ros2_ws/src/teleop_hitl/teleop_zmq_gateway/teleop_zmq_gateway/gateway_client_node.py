@@ -57,7 +57,8 @@ CMD_QOS = QoSProfile(
 STATE_QOS = QoSProfile(
     history=HistoryPolicy.KEEP_LAST,
     depth=1,
-    reliability=ReliabilityPolicy.BEST_EFFORT,
+    reliability=ReliabilityPolicy.RELIABLE,
+    durability=DurabilityPolicy.VOLATILE,
 )
 MODE_QOS = QoSProfile(
     history=HistoryPolicy.KEEP_LAST,
