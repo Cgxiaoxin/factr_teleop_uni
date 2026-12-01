@@ -199,7 +199,9 @@ class GatewayClientNode(Node):
                 continue
             view = state_frame_to_joint_state(frame)
             msg = JointState()
-            pub_ns = choose_publish_stamp_ns(frame.t_ns, time.time_ns())
+            pub_ns = choose_publish_stamp_ns(
+                frame.t_ns, self.get_clock().now().nanoseconds
+            )
             sec, nsec = ns_to_stamp(pub_ns)
             msg.header.stamp.sec = sec
             msg.header.stamp.nanosec = nsec
