@@ -118,20 +118,87 @@ factr_remote_bringup_cmd() {
 }
 
 # Kill detached pnc bringup on remote (does not touch leaders / HITL).
+# Real stack is python: wbc_apps.run.robot_profile … bringup + ros2 launch wbc.launch.
+# Only signal PIDs whose /proc/pid/exe is python (never the kill bash itself).
 factr_remote_kill_bringup_inner() {
-  local pnc_name="${PNC_SCRIPT_NAME}"
-  cat <<EOF
+  cat <<'EOF'
 set -uo pipefail
-echo "[remote] killing pnc bringup pattern=${pnc_name}"
-pkill -f '${pnc_name}' 2>/dev/null || true
-pkill -f 'pnc_gento_thor' 2>/dev/null || true
-pkill -f 'pnc_gento_orin' 2>/dev/null || true
-sleep 0.4
-if pgrep -af '${pnc_name}|pnc_gento_' >/dev/null 2>&1; then
-  echo "[remote] WARN: pnc still present after pkill:" >&2
-  pgrep -af '${pnc_name}|pnc_gento_' >&2 || true
+echo "[remote] killing pnc/bringup (python robot_profile / wbc.launch)"
+
+_is_python() {
+  local exe
+  exe="$(readlink -f "/proc/$1/exe" 2>/dev/null || true)"
+  case "${exe}" in
+    *python*) return 0 ;;
+  esac
+  return 1
+}
+
+_cmd_of() {
+  tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null || true
+}
+
+# Patterns matched against python cmdlines only.
+_PATS=(
+  'wbc_apps.run.robot_profile'
+  'wbc.launch.py'
+  'wbc_apps/wbc_control_fault'
+  'wbc_apps/wbc_planning'
+)
+
+_list_targets() {
+  local pat pid cmd
+  for pat in "${_PATS[@]}"; do
+    for pid in $(pgrep -f -- "${pat}" 2>/dev/null || true); do
+      _is_python "${pid}" || continue
+      cmd="$(_cmd_of "${pid}")"
+      printf '%s\t%s\n' "${pid}" "${cmd}"
+    done
+  done | sort -u -k1,1
+}
+
+_signal_targets() {
+  local sig="$1"
+  local pid cmd
+  while IFS=$'\t' read -r pid cmd; do
+    [[ -z "${pid}" ]] && continue
+    echo "[remote] ${sig} pid=${pid} ${cmd}"
+    kill "-${sig}" "${pid}" 2>/dev/null || true
+  done
+}
+
+echo "[remote] before:"
+_before="$(_list_targets)"
+if [[ -z "${_before}" ]]; then
+  echo "[remote]   (none)"
+else
+  printf '%s\n' "${_before}" | sed 's/^/[remote]   /'
+fi
+
+printf '%s\n' "${_before}" | _signal_targets TERM
+# Detached runner scripts (bash), if any:
+for pid in $(pgrep -f -- '/.cache/factr_teleop/pnc_bringup_.*\.run\.sh' 2>/dev/null || true); do
+  echo "[remote] TERM runner pid=${pid}"
+  kill -TERM "${pid}" 2>/dev/null || true
+done
+sleep 0.8
+
+_still="$(_list_targets)"
+if [[ -n "${_still}" ]]; then
+  echo "[remote] still alive — KILL:"
+  printf '%s\n' "${_still}" | sed 's/^/[remote]   /'
+  printf '%s\n' "${_still}" | _signal_targets KILL
+  sleep 0.3
+fi
+
+_after="$(_list_targets)"
+echo "[remote] after:"
+if [[ -n "${_after}" ]]; then
+  printf '%s\n' "${_after}" | sed 's/^/[remote]   /' >&2
+  echo "[remote] ERROR: bringup processes still present" >&2
   exit 1
 fi
+echo "[remote]   (none)"
 echo "[remote] pnc bringup stopped"
 EOF
 }
@@ -193,7 +260,8 @@ _control_ready() {
     || ros2 service list 2>/dev/null | grep -q '/control/switch_control_mode'
 }
 
-if pgrep -f '${pnc_name}' >/dev/null 2>&1 || _control_ready; then
+if pgrep -af 'wbc_apps[.]run[.]robot_profile' 2>/dev/null | grep -q bringup \\
+  || _control_ready; then
   echo "[remote] pnc/control already up — skip relaunch, recover only"
 else
   echo "[remote] starting detached pnc bringup (nohup)"
