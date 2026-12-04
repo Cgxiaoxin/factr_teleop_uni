@@ -18,6 +18,11 @@ from factr_operator_ui.session_state import UiMode
 if TYPE_CHECKING:
     from rclpy.node import Node
 
+try:
+    from hitl_dagger.msg import ControlMode
+except ImportError:
+    ControlMode = None  # type: ignore[assignment]
+
 FRESHNESS_S = 1.0
 ALIGN_FRESHNESS_S = 2.0
 TRIGGER_TIMEOUT_S = 2.0
