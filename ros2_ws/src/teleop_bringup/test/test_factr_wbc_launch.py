@@ -37,7 +37,7 @@ def expand(monkeypatch, **overrides):
             "leader_device": "device_a",
             "side": "dual",
             "connect_on_startup": "false",
-            "servoing_mode": "position",
+            "servoing_mode": "impedance",
             "rt_group": "AB",
             "enable_gripper": "true",
             "hitl_enable": "false",

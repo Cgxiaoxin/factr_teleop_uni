@@ -172,7 +172,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "connect_on_startup", default_value="false", choices=["true", "false"]
         ),
-        DeclareLaunchArgument("servoing_mode", default_value="position"),
+        DeclareLaunchArgument("servoing_mode", default_value="impedance"),
         DeclareLaunchArgument("rt_group", default_value="AB"),
         DeclareLaunchArgument(
             "enable_gripper", default_value="true", choices=["true", "false"]

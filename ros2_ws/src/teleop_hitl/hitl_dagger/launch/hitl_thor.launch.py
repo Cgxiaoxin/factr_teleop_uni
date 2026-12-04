@@ -159,7 +159,7 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument("zmq_bind", default_value="tcp://0.0.0.0:5600"),
             DeclareLaunchArgument("connect_on_startup", default_value="true"),
-            DeclareLaunchArgument("servoing_mode", default_value="position"),
+            DeclareLaunchArgument("servoing_mode", default_value="impedance"),
             DeclareLaunchArgument("rt_group", default_value="AB"),
             DeclareLaunchArgument("enable_gripper", default_value="true"),
             DeclareLaunchArgument("gripper_invert_on_driver", default_value="true"),

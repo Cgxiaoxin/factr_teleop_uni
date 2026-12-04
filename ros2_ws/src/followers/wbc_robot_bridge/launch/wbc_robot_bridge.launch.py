@@ -67,7 +67,7 @@ def _setup(context):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument("connect_on_startup", default_value="false"),
-        DeclareLaunchArgument("servoing_mode", default_value="position"),
+        DeclareLaunchArgument("servoing_mode", default_value="impedance"),
         DeclareLaunchArgument("enable_gripper", default_value="true"),
         DeclareLaunchArgument(
             "sync_remote_clock",

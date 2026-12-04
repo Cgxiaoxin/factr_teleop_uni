@@ -69,7 +69,7 @@ class WbcRobotBridge(Node):
 
         self.declare_parameter("connect_on_startup", False)
         self.declare_parameter("auto_switch_control_mode", True)
-        self.declare_parameter("servoing_mode", "position")
+        self.declare_parameter("servoing_mode", "impedance")
         self.declare_parameter("rt_group", "AB")
         self.declare_parameter("teleop_mapping_mode", "relative")
         self.declare_parameter("enable_gripper", True)
