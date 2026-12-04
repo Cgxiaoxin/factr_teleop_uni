@@ -260,12 +260,56 @@ _control_ready() {
     || ros2 service list 2>/dev/null | grep -q '/control/switch_control_mode'
 }
 
-if pgrep -af 'wbc_apps[.]run[.]robot_profile' 2>/dev/null | grep -q bringup \\
-  || _control_ready; then
-  echo "[remote] pnc/control already up — skip relaunch, recover only"
-else
-  echo "[remote] starting detached pnc bringup (nohup)"
-  # Remote unquoted RUN expands remote _wbc/_distro/_bringup into the runner.
+# Only count real python workloads (ignore this SSH bash cmdline).
+_is_python() {
+  local exe
+  exe="\$(readlink -f "/proc/\$1/exe" 2>/dev/null || true)"
+  case "\${exe}" in
+    *python*) return 0 ;;
+  esac
+  return 1
+}
+
+_profile_pids() {
+  local pid
+  for pid in \$(pgrep -f -- 'wbc_apps.run.robot_profile' 2>/dev/null || true); do
+    _is_python "\${pid}" || continue
+    echo "\${pid}"
+  done
+}
+
+_kill_python_stack() {
+  local pat pid cmd
+  for pat in \\
+    'wbc_apps.run.robot_profile' \\
+    'wbc.launch.py' \\
+    'wbc_apps/wbc_control_fault' \\
+    'wbc_apps/wbc_planning'
+  do
+    for pid in \$(pgrep -f -- "\${pat}" 2>/dev/null || true); do
+      _is_python "\${pid}" || continue
+      cmd="\$(tr '\\0' ' ' <"/proc/\${pid}/cmdline" 2>/dev/null || true)"
+      echo "[remote] KILL orphan pid=\${pid} \${cmd}"
+      kill -TERM "\${pid}" 2>/dev/null || true
+    done
+  done
+  sleep 0.5
+  for pat in \\
+    'wbc_apps.run.robot_profile' \\
+    'wbc.launch.py' \\
+    'wbc_apps/wbc_control_fault' \\
+    'wbc_apps/wbc_planning'
+  do
+    for pid in \$(pgrep -f -- "\${pat}" 2>/dev/null || true); do
+      _is_python "\${pid}" || continue
+      kill -KILL "\${pid}" 2>/dev/null || true
+    done
+  done
+  sleep 0.3
+}
+
+_start_detached_bringup() {
+  echo "[remote] starting detached pnc bringup (nohup, singleton)"
   cat >"\${_runner}" <<RUN
 #!/usr/bin/env bash
 set -eo pipefail
@@ -285,6 +329,24 @@ RUN
   chmod +x "\${_runner}"
   nohup "\${_runner}" >>"\${_log}" 2>&1 < /dev/null &
   echo "[remote] pnc nohup pid=\$! runner=\${_runner}"
+}
+
+_pids="\$(_profile_pids)"
+_n=0
+[[ -n "\${_pids}" ]] && _n="\$(printf '%s\n' "\${_pids}" | grep -c . || true)"
+echo "[remote] robot_profile python count=\${_n}"
+if [[ "\${_n}" -gt 1 ]]; then
+  echo "[remote] WARN: multiple bringup stacks on body ${body_ip} — enforce singleton (kill all, start one)" >&2
+  printf '%s\n' "\${_pids}" | sed 's/^/[remote]   pid=/' >&2
+  _kill_python_stack
+  _start_detached_bringup
+elif [[ "\${_n}" -eq 1 ]]; then
+  echo "[remote] singleton bringup ok (pid=\${_pids}) — skip relaunch, recover only"
+else
+  if _control_ready; then
+    echo "[remote] WARN: /control in DDS but no robot_profile process (stale?) — starting fresh singleton" >&2
+  fi
+  _start_detached_bringup
 fi
 
 _deadline=\$((SECONDS + 90))

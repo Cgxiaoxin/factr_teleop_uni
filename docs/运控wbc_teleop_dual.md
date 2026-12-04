@@ -36,11 +36,12 @@ TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
 ./docs/script/start_operator_ui.sh
 ```
 
-结束遥操 / Ctrl+C **默认不杀**远端运控基座（pnc detach）；下次启动会走 `/control/recover`。  
-若基座 FAULT 或要硬重启：
+结束遥操 / Ctrl+C **默认不杀**远端运控基座（保留唯一 bringup，下次 `/control/recover`）。  
+启动脚本会强制 singleton：发现多个 `robot_profile`/control 孤儿会先清再建一个，避免 191 被占死。  
+要释放控制器（换机台 / 长时间离开 / FAULT）：
 
 ```bash
-# 杀掉后台运控基座
+# 杀掉后台运控基座（释放 191）
 ROBOT_PROFILE=thor ./docs/script/kill_remote_bringup.sh
 # 或杀完再拉起 + recover
 ROBOT_PROFILE=thor ./docs/script/restart_remote_bringup.sh

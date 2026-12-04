@@ -51,9 +51,9 @@ DAgger 干预命令经 SSH 发到远端 `/skye/intervention_cmd`（PC↔Thor 遥
 
 ## 运控基座生命周期
 
-- **结束会话 / Ctrl+C**：停本机 leaders 与 SSH 日志尾；**远端 pnc 默认保留**
-- **再次启动会话**：若 pnc 已在，只调 `/control/recover`（故障恢复 Active），不整栈重拉
-- **UI「重启运控基座」**：先杀远端 pnc，再 detach bringup + recover（顶栏虚线按钮）
+- **结束会话 / Ctrl+C**：**默认不释放**远端运控基座（停本机 leaders + SSH 日志尾）。迭代遥操更快；191 控制器由唯一 bringup 持有。
+- **再次启动**：强制 **singleton**——已有 1 个 `robot_profile` 则只 `/control/recover`；0 个则起一个；>1 个（孤儿）先杀光再起一个。禁止叠开。
+- **需要释放 191 时**：UI「重启运控基座」或 `kill_remote_bringup.sh`（换机台 / 长时间离开 / FAULT 清不掉）。
 
 ```bash
 # 仅杀掉后台运控基座（Thor/Orin）
