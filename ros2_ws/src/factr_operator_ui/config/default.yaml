@@ -1,0 +1,31 @@
+# FACTR operator UI defaults (dual-arm teleop console).
+bind_host: "127.0.0.1"
+port: 8765
+step_timeout_s: 180.0
+log_ring_size: 2000
+pending_timeout_s: 8.0
+side: dual
+
+features:
+  leader_arm_gate: true
+
+# SSH host / ping target for Thor (bringup machine).
+controller_ips:
+  thor: "6.6.7.101"
+
+cleanup_stale_commands:
+  - ["pkill", "-f", "factr_wbc.launch"]
+  - ["pkill", "-f", "factr_leader_driver"]
+  - ["pkill", "-f", "wbc_robot_bridge"]
+  - ["pkill", "-f", "start_thor_bringup"]
+  - ["pkill", "-f", "pnc_gento_thor"]
+
+teardown:
+  disable_leader: false
+  docker_rm: false
+  disable_via_docker: false
+  docker_rm_timeout_s: 20.0
+  disable_timeout_s: 60.0
+
+playbook: {}
+enable_hitl_recorder: false
