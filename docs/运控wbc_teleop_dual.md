@@ -34,6 +34,8 @@ Thor bringup + 本机 launch（**不含** sync/teleop）见 [`docs/script/quick_
 TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
 # 或 UI：
 ./docs/script/start_operator_ui.sh
+# pkill 运控基座
+ROBOT_PROFILE=thor ./docs/script/kill_remote_bringup.sh
 ```
 
 结束遥操 / Ctrl+C **默认不杀**远端运控基座（保留唯一 bringup，下次 `/control/recover`）。  
