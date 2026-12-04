@@ -1,6 +1,11 @@
 from hitl_dagger.hitl_keyboard_node import map_key
 
 
+def test_map_key_start_policy():
+    assert map_key("i") == "start_policy"
+    assert map_key("I") == "start_policy"
+
+
 def test_map_key_takeover():
     assert map_key("q") == "takeover"
     assert map_key("Q") == "takeover"

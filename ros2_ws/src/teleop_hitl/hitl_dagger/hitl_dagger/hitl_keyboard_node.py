@@ -15,9 +15,10 @@ from rclpy.node import Node
 from std_msgs.msg import String
 
 KEY_TO_CMD = {
+    "i": "start_policy",   # IDLE → AUTONOMOUS（开始推理）
     "q": "takeover",       # AUTONOMOUS → HANDOVER_SYNC (sync only)
     "e": "enter_teleop",   # HANDOVER_SYNC → request switch_teleop → HUMAN
-    "w": "return",
+    "w": "return",         # → AUTONOMOUS（交还策略）
 }
 
 

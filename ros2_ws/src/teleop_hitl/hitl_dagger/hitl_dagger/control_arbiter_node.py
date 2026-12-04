@@ -346,7 +346,12 @@ class ControlArbiterNode(Node):
         self._policy_version = msg.policy_version
 
     def _intervention_callback(self, msg: String) -> None:
-        if msg.data == "takeover" and self._logic.request_takeover():
+        if msg.data in ("start_policy", "start_inference") and (
+                self._logic.request_start_policy()):
+            self._publish_mode()
+            self.get_logger().info(
+                "event=start_policy state=AUTONOMOUS; policy trajectory enabled")
+        elif msg.data == "takeover" and self._logic.request_takeover():
             self._abs_hold_after_teleop_request = False
             self._hold_ack_pending = False
             self._enter_teleop_after_hold = False
@@ -390,9 +395,9 @@ class ControlArbiterNode(Node):
         self._handle_stop(source="mode/switch_stop")
 
     def _handle_stop(self, *, source: str) -> None:
-        """Full-semantic stop: arbiter → AUTONOMOUS + leaders switch_stop."""
+        """Full-semantic stop: arbiter → IDLE + leaders switch_stop."""
         already_idle = (
-            self._logic.mode() == ControlModeState.AUTONOMOUS
+            self._logic.mode() == ControlModeState.IDLE
             and self._handshake.phase() is SyncPhase.IDLE
             and self._sync_started is None
             and not self._enter_teleop_after_hold
@@ -401,11 +406,11 @@ class ControlArbiterNode(Node):
         if already_idle:
             # Avoid publish↔subscribe echo loops on /mode/switch_stop.
             self.get_logger().info(
-                f"event=stop source={source} state=AUTONOMOUS (noop)")
+                f"event=stop source={source} state=IDLE (noop)")
             return
         self._cancel_handover(publish_command="switch_stop")
         self.get_logger().info(
-            f"event=stop source={source} state=AUTONOMOUS "
+            f"event=stop source={source} state=IDLE "
             "cmd=switch_stop (idempotent)")
 
     def _cancel_handover(self, *, publish_command: str) -> None:

@@ -29,7 +29,7 @@ def desired_control_mode(state_name: str) -> Optional[int]:
     """Map arbiter ControlModeState.name → WBC control_mode enum."""
     if state_name == "AUTONOMOUS":
         return TRAJECTORY
-    if state_name in ("HANDOVER_SYNC", "HUMAN", "FAULT"):
+    if state_name in ("IDLE", "HANDOVER_SYNC", "HUMAN", "FAULT"):
         return JOINT_DIRECT
     return None
 

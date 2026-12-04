@@ -3,7 +3,8 @@ from typing import Optional
 
 
 class ControlModeState(Enum):
-    AUTONOMOUS = auto()  # operator table: IDLE (policy source)
+    IDLE = auto()  # session ready; no policy trajectory
+    AUTONOMOUS = auto()  # policy source active
     HANDOVER_SYNC = auto()  # SYNCING / SYNCED waiting for enter_teleop
     HUMAN = auto()  # TELEOP (relative)
     FAULT = auto()
@@ -11,7 +12,7 @@ class ControlModeState(Enum):
 
 class ControlArbiterLogic:
     def __init__(self) -> None:
-        self._mode = ControlModeState.AUTONOMOUS
+        self._mode = ControlModeState.IDLE
         self._teleop_requested = False
         self._fault_reason: Optional[str] = None
 
@@ -25,6 +26,8 @@ class ControlArbiterLogic:
         return self._fault_reason
 
     def active_source(self) -> str:
+        if self._mode == ControlModeState.IDLE:
+            return "idle"
         if self._mode == ControlModeState.AUTONOMOUS:
             return "policy"
         if self._mode == ControlModeState.HANDOVER_SYNC:
@@ -36,10 +39,19 @@ class ControlArbiterLogic:
     def should_publish_policy_abs(self) -> bool:
         """Follower abs/gripper stream only while AUTONOMOUS.
 
-        HANDOVER_SYNC / FAULT must not write /follower/* so leaders can sync to a
-        frozen follower pose; HUMAN uses relative teleop forwarding instead.
+        IDLE / HANDOVER_SYNC / FAULT must not write /follower/* so leaders can
+        sync to a frozen follower pose; HUMAN uses relative teleop forwarding.
         """
         return self._mode == ControlModeState.AUTONOMOUS
+
+    def request_start_policy(self) -> bool:
+        """IDLE → AUTONOMOUS (operator「开始推理」)."""
+        if self._mode != ControlModeState.IDLE:
+            return False
+        self._mode = ControlModeState.AUTONOMOUS
+        self._teleop_requested = False
+        self._fault_reason = None
+        return True
 
     def request_takeover(self) -> bool:
         """Enter sync-only handover; does not request teleop yet."""
@@ -69,6 +81,7 @@ class ControlArbiterLogic:
         return True
 
     def request_return(self) -> bool:
+        """交还策略 → AUTONOMOUS (resume policy)."""
         if self._mode not in (
                 ControlModeState.HUMAN,
                 ControlModeState.HANDOVER_SYNC,
@@ -80,8 +93,8 @@ class ControlArbiterLogic:
         return True
 
     def request_stop(self) -> bool:
-        """Any state → AUTONOMOUS (IDLE). Idempotent; always accepted."""
-        self._mode = ControlModeState.AUTONOMOUS
+        """Any state → IDLE. Idempotent; always accepted."""
+        self._mode = ControlModeState.IDLE
         self._teleop_requested = False
         self._fault_reason = None
         return True

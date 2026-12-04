@@ -15,7 +15,7 @@ def test_desired_control_mode_autonomous_is_trajectory():
 
 
 def test_desired_control_mode_handover_paths_joint_direct():
-    for name in ("HANDOVER_SYNC", "HUMAN", "FAULT"):
+    for name in ("IDLE", "HANDOVER_SYNC", "HUMAN", "FAULT"):
         assert desired_control_mode(name) == JOINT_DIRECT
 
 
