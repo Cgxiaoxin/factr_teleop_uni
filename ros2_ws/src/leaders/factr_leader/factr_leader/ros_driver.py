@@ -143,6 +143,8 @@ class FactrLeaderNode(Node):
         self._follower = None
         # True from follower synchronization through teleop; joint_move does not set it.
         self._follower_session_active = False
+        # Soft mute one side without killing the dual-launch process tree.
+        self._leader_gated_off = False
         self._published_state = None
         self._published_friction_phase = None
         self._diagnostic_sequence = 0
@@ -357,6 +359,10 @@ class FactrLeaderNode(Node):
             self.create_subscription(JointState, "/joint_move", self._on_joint_move, state_qos())
             self.create_subscription(String, "/mode/switch_sync", self._on_sync, event_qos())
             self.create_subscription(String, "/mode/switch_teleop", self._on_teleop, event_qos())
+            self.create_subscription(
+                String, f"/mode/{self.side}/leader_gate",
+                self._on_leader_gate, event_qos(),
+            )
 
     def _start_control(self, *, hardware_factory, dynamics_factory, trajectory_factory):
         dynamics = None if self._limit_test_only else (dynamics_factory or _make_pinocchio_dynamics)(self.config)
@@ -389,6 +395,8 @@ class FactrLeaderNode(Node):
 
     def _tick(self):
         if self._closed:
+            return
+        if self._leader_gated_off:
             return
         phase = self.core.mode.name
         try:
@@ -438,8 +446,34 @@ class FactrLeaderNode(Node):
             if self._follower_session_active:
                 self._on_stop(None)
 
+    def _on_leader_gate(self, message):
+        """Soft mute one side without killing the dual-launch process tree."""
+        if self._closed or message.data not in ("off", "on"):
+            return
+        try:
+            if message.data == "off":
+                if not self._leader_gated_off:
+                    self._follower_session_active = False
+                    self.core.stop()
+                    self._leader_gated_off = True
+                    self._published_state = None
+                    self.get_logger().info(
+                        f"[{self.side}] leader gate OFF：忽略 sync/teleop，"
+                        f"力矩已关闭，控制发布已静默")
+                return
+            if self._leader_gated_off:
+                self._leader_gated_off = False
+                self.get_logger().info(
+                    f"[{self.side}] leader gate ON：可再次接收 sync/teleop")
+            self._publish_state()
+        except Exception as exc:
+            self._fault(exc)
+
     def _on_sync(self, message):
         if self._closed or message.data != "switch_sync":
+            return
+        if self._leader_gated_off:
+            self.get_logger().info(f"[{self.side}] sync ignored：leader gate OFF")
             return
         if self.core.mode != ControlMode.IDLE:
             if self.core.mode == ControlMode.SYNCED:
@@ -529,6 +563,9 @@ class FactrLeaderNode(Node):
     def _on_joint_move(self, message):
         if self._closed:
             return
+        if self._leader_gated_off:
+            self.get_logger().info(f"[{self.side}] joint_move ignored：leader gate OFF")
+            return
         try:
             target = self._validate(message)
         except (TypeError, ValueError) as exc:
@@ -553,6 +590,9 @@ class FactrLeaderNode(Node):
 
     def _on_teleop(self, message):
         if self._closed or message.data != "switch_teleop":
+            return
+        if self._leader_gated_off:
+            self.get_logger().info(f"[{self.side}] teleop ignored：leader gate OFF")
             return
         if self.core.mode != ControlMode.SYNCED or not self._follower_session_active:
             self.get_logger().warning("Teleoperation requires successful follower synchronization")
@@ -587,6 +627,8 @@ class FactrLeaderNode(Node):
         return message
 
     def _publish_state(self):
+        if self._leader_gated_off:
+            return
         state = self.core.mode.name
         if state != self._published_state and self.context.ok():
             previous = self._published_state
