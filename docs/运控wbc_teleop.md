@@ -35,8 +35,9 @@ source ~/wbc_ws/x_wbc/install/setup.bash
 
 ```bash
 source /opt/ros/humble/setup.bash
-source /data/coding/tianji/wbc_python/install/setup.bash   # robot_msgs（本机；wbc/ 无 install）
-source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
+source /data/coding/tianji/wbc_python/install/setup.bash   # robot_msgs（外部仓，按本机实际路径）
+# 本仓库 ros2_ws：在仓库根执行（repo 根 = docs 的上一级）
+source ./ros2_ws/install/setup.bash
 ```
 
 - 主臂串口在 `factr_leader/config/device_a/`（或 `device_b`）里已正确
