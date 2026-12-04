@@ -25,6 +25,17 @@ export TELEOP_REMOTE_SUDO_PASSWORD='...'
 | `sync_diagnostics:=true` | `false` | 主臂发同步诊断；终端 B 才能看到详细 `[left]`/`[right]` 进度 |
 | `enable_gripper:=true` | `true` | 从臂夹爪；Modbus/夹爪异常先 `false` 只测臂 |
 
+## 快速启动脚本
+
+Thor bringup + 本机 launch（**不含** sync/teleop）见 [`docs/script/quick_start.sh`](script/quick_start.sh)；浏览器会话见 [Operator_UI使用说明.md](Operator_UI使用说明.md)。
+
+```bash
+# 仓库根
+TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
+# 或 UI：
+./docs/script/start_operator_ui.sh
+```
+
 ## 终端 A：启动（保持运行）
 
 ### 关节 + 夹爪（现场默认）
@@ -40,6 +51,8 @@ ros2 launch teleop_bringup factr_wbc.launch.py \
   sync_diagnostics:=true \
   enable_gripper:=true
 ```
+
+等价脚本：`./docs/script/start_teleop_local.sh`（Thor 基座需已起，或用 `start_thor_bringup.sh`）。
 
 确认：
 
