@@ -108,20 +108,48 @@ EOF
   fi
 }
 
+# Resolve bringup argv string for current profile (tilde still expanded remotely).
+factr_remote_bringup_cmd() {
+  if [[ -n "${REMOTE_BRINGUP_CMD}" ]]; then
+    echo "${REMOTE_BRINGUP_CMD}"
+  else
+    echo "${REMOTE_WBC}/install/wbc_apps/share/wbc_apps/scripts/${PNC_SCRIPT_NAME} bringup"
+  fi
+}
+
+# Kill detached pnc bringup on remote (does not touch leaders / HITL).
+factr_remote_kill_bringup_inner() {
+  local pnc_name="${PNC_SCRIPT_NAME}"
+  cat <<EOF
+set -uo pipefail
+echo "[remote] killing pnc bringup pattern=${pnc_name}"
+pkill -f '${pnc_name}' 2>/dev/null || true
+pkill -f 'pnc_gento_thor' 2>/dev/null || true
+pkill -f 'pnc_gento_orin' 2>/dev/null || true
+sleep 0.4
+if pgrep -af '${pnc_name}|pnc_gento_' >/dev/null 2>&1; then
+  echo "[remote] WARN: pnc still present after pkill:" >&2
+  pgrep -af '${pnc_name}|pnc_gento_' >&2 || true
+  exit 1
+fi
+echo "[remote] pnc bringup stopped"
+EOF
+}
+
+# Ensure detached bringup + /control/recover. Mode:
+#   attach=1 (default): tail log so local SSH watcher stays up; stop SSH ≠ kill pnc
+#   attach=0: exit after recover (one-shot for restart API)
 factr_remote_bringup_inner() {
-  local profile wbc_q venv_q distro_hint bringup body_ip pnc_name rs485_block
+  local profile wbc_q venv_q distro_hint bringup body_ip pnc_name rs485_block attach
   profile="${ROBOT_PROFILE}"
   wbc_q="${REMOTE_WBC}"
   venv_q="${REMOTE_VENV}"
   distro_hint="${REMOTE_ROS_DISTRO}"
   body_ip="${ROBOT_BODY_IP}"
   pnc_name="${PNC_SCRIPT_NAME}"
-  if [[ -n "${REMOTE_BRINGUP_CMD}" ]]; then
-    bringup="${REMOTE_BRINGUP_CMD}"
-  else
-    bringup="${wbc_q}/install/wbc_apps/share/wbc_apps/scripts/${pnc_name} bringup"
-  fi
+  bringup="$(factr_remote_bringup_cmd)"
   rs485_block="$(factr_remote_rs485_exports "${profile}")"
+  attach="${1:-1}"
 
   cat <<EOF
 set -eo pipefail
@@ -143,7 +171,6 @@ fi
 source "\${_wbc}/install/setup.bash"
 set -u
 export ROS_DOMAIN_ID='${ROS_DOMAIN_ID_REMOTE}'
-# Body IP override for shared gento.yaml (do not rewrite yaml on disk).
 export GENTO_ROBOT_IP='${body_ip}'
 export ROBOT_IP='${body_ip}'
 ${rs485_block}
@@ -155,9 +182,74 @@ if [[ "\${_bringup}" == ~*/* ]]; then
   [[ "\${_b0}" == ~* ]] && _b0="\${HOME}\${_b0:1}"
   _bringup="\${_b0}\${_b1}"
 fi
-echo "[remote] profile=${profile} distro=\${_distro} ip=${body_ip} cwd=\$(pwd) bringup=\${_bringup}"
+_cache="\${HOME}/.cache/factr_teleop"
+_log="\${_cache}/pnc_bringup_${profile}.log"
+_runner="\${_cache}/pnc_bringup_${profile}.run.sh"
+mkdir -p "\${_cache}"
+echo "[remote] profile=${profile} distro=\${_distro} ip=${body_ip} cwd=\$(pwd) bringup=\${_bringup} log=\${_log}"
+
+_control_ready() {
+  ros2 service list 2>/dev/null | grep -q '/control/recover' \\
+    || ros2 service list 2>/dev/null | grep -q '/control/switch_control_mode'
+}
+
+if pgrep -f '${pnc_name}' >/dev/null 2>&1 || _control_ready; then
+  echo "[remote] pnc/control already up — skip relaunch, recover only"
+else
+  echo "[remote] starting detached pnc bringup (nohup)"
+  # Remote unquoted RUN expands remote _wbc/_distro/_bringup into the runner.
+  cat >"\${_runner}" <<RUN
+#!/usr/bin/env bash
+set -eo pipefail
+export ROS_DOMAIN_ID='${ROS_DOMAIN_ID_REMOTE}'
+export GENTO_ROBOT_IP='${body_ip}'
+export ROBOT_IP='${body_ip}'
+${rs485_block}
+source "/opt/ros/\${_distro}/setup.bash"
+if [[ -f "\${_venv}/bin/activate" ]]; then
+  source "\${_venv}/bin/activate"
+fi
+source "\${_wbc}/install/setup.bash"
+cd "\${_wbc}"
 # shellcheck disable=SC2086
 exec \${_bringup}
+RUN
+  chmod +x "\${_runner}"
+  nohup "\${_runner}" >>"\${_log}" 2>&1 < /dev/null &
+  echo "[remote] pnc nohup pid=\$! runner=\${_runner}"
+fi
+
+_deadline=\$((SECONDS + 90))
+while ! _control_ready; do
+  if (( SECONDS >= _deadline )); then
+    echo "[remote] ERROR: /control services not ready within 90s; last log:" >&2
+    tail -n 40 "\${_log}" >&2 || true
+    exit 1
+  fi
+  sleep 0.5
+done
+
+echo "[remote] calling /control/recover (std_srvs/Trigger)"
+set +e
+_recover_out="\$(ros2 service call /control/recover std_srvs/srv/Trigger {} 2>&1)"
+_recover_rc=\$?
+set -e
+printf '%s\n' "\${_recover_out}"
+if [[ "\${_recover_rc}" -ne 0 ]]; then
+  echo "[remote] ERROR: /control/recover failed rc=\${_recover_rc}" >&2
+  exit "\${_recover_rc}"
+fi
+if printf '%s\n' "\${_recover_out}" | grep -Eqi 'success[=:]? *False'; then
+  echo "[remote] ERROR: /control/recover returned success=False" >&2
+  exit 1
+fi
+echo "[remote] recover ok"
+
+if [[ '${attach}' == '1' ]]; then
+  echo "[remote] attaching log tail (session stop closes SSH only; pnc stays)"
+  touch "\${_log}"
+  exec tail -n 20 -F "\${_log}"
+fi
 EOF
 }
 
