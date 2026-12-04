@@ -210,3 +210,14 @@ def test_pending_tracker_confirmers(op, mailbox, expected):
     tracker = PendingTracker(timeout_s=60.0)
     tracker.set(op)
     assert tracker.resolve(mailbox) == expected
+
+
+def test_bringup_restart_endpoint(fake_stack):
+    supervisor, bridge, builder = fake_stack
+    app = create_app(supervisor, bridge, builder)
+    client = TestClient(app)
+    response = client.post("/api/bringup/restart", json={"profile": "orin"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ok"] is True
+    assert supervisor.last_bringup_profile == "orin"

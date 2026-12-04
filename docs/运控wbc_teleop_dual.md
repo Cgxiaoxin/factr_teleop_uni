@@ -36,6 +36,17 @@ TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
 ./docs/script/start_operator_ui.sh
 ```
 
+结束遥操 / Ctrl+C **默认不杀**远端运控基座（pnc detach）；下次启动会走 `/control/recover`。  
+若基座 FAULT 或要硬重启：
+
+```bash
+# 杀掉后台运控基座
+ROBOT_PROFILE=thor ./docs/script/kill_remote_bringup.sh
+# 或杀完再拉起 + recover
+ROBOT_PROFILE=thor ./docs/script/restart_remote_bringup.sh
+# UI 顶栏：「重启运控基座」
+```
+
 ## 终端 A：启动（保持运行）
 
 ### 关节 + 夹爪（现场默认）

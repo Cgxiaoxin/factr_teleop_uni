@@ -175,6 +175,51 @@ class SessionSupervisor:
             )
         return self._run_cleanup_commands(commands)
 
+    def restart_remote_bringup(self, profile: str | None = None) -> tuple[bool, str]:
+        """Kill remote pnc then ensure bringup + /control/recover (efficient SSH)."""
+        key = (profile or self.logic.profile() or "thor").strip().lower()
+        script = os.path.join(
+            self.repo_root, "docs", "script", "restart_remote_bringup.sh"
+        )
+        if not os.path.isfile(script):
+            return False, f"找不到重启脚本: {script}"
+        env = os.environ.copy()
+        env["ROBOT_PROFILE"] = key
+        # Prefer controller SSH from UI config when set.
+        ips = self.cfg.get("controller_ips") or {}
+        if isinstance(ips, dict) and ips.get(key):
+            env["REMOTE_SSH"] = str(ips[key])
+            env["FACTR_PROFILE_LOCK"] = "1"
+        body_ips = self.cfg.get("body_ips") or {}
+        if isinstance(body_ips, dict) and body_ips.get(key):
+            env["ROBOT_BODY_IP"] = str(body_ips[key])
+            env["FACTR_PROFILE_LOCK"] = "1"
+        timeout_s = float(self.cfg.get("bringup_restart_timeout_s", 120.0))
+        try:
+            result = subprocess.run(
+                ["bash", script],
+                capture_output=True,
+                text=True,
+                timeout=timeout_s,
+                env=env,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"重启运控基座超时（>{timeout_s:.0f}s）"
+        except OSError as exc:
+            return False, f"重启运控基座失败: {exc}"
+        out = (result.stdout or "").strip()
+        err = (result.stderr or "").strip()
+        if out:
+            for line in out.splitlines()[-40:]:
+                logger.info("bringup restart: %s", line)
+        if err:
+            for line in err.splitlines()[-40:]:
+                logger.warning("bringup restart stderr: %s", line)
+        if result.returncode != 0:
+            detail = err or out or f"exit {result.returncode}"
+            return False, f"重启运控基座失败: {detail[-500:]}"
+        return True, "运控基座已重启并 recover"
+
     @staticmethod
     def _cleanup_argv_ok(argv: list, returncode: int) -> bool:
         # pkill/killall: 1 means no matching process (already clean).

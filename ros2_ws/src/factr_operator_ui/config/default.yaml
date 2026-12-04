@@ -20,6 +20,8 @@ body_ips:
   thor: "6.6.7.191"
   orin: "6.6.7.190"
 
+# Local PC cleanup only. Remote pnc is detached and is NOT killed on session stop;
+# use UI「重启运控基座」or docs/script/kill_remote_bringup.sh / restart_remote_bringup.sh.
 cleanup_stale_commands:
   - ["pkill", "-f", "factr_wbc.launch"]
   - ["pkill", "-f", "factr_leader_zmq"]
@@ -27,8 +29,6 @@ cleanup_stale_commands:
   - ["pkill", "-f", "wbc_robot_bridge"]
   - ["pkill", "-f", "start_thor_bringup"]
   - ["pkill", "-f", "start_remote_hitl"]
-  - ["pkill", "-f", "pnc_gento_thor"]
-  - ["pkill", "-f", "pnc_gento_orin"]
   - ["pkill", "-f", "hitl_thor.launch"]
 
 teardown:

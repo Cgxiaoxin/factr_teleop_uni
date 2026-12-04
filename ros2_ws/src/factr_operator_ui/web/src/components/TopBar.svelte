@@ -1,6 +1,11 @@
 <script>
   import { createEventDispatcher, onDestroy } from 'svelte';
-  import { postCommand, startSession, stopSession } from '../lib/api.js';
+  import {
+    postCommand,
+    restartBringup,
+    startSession,
+    stopSession,
+  } from '../lib/api.js';
 
   export let snapshot = null;
   export let wsStatus = 'disconnected';
@@ -11,7 +16,10 @@
   let mode = 'teleop_record';
   let clock = '';
   let apiError = '';
+  let apiInfo = '';
   let showStopConfirm = false;
+  let showBringupConfirm = false;
+  let bringupBusy = false;
 
   const PROFILE_LABELS = { thor: 'THOR', orin: 'ORIN' };
   const MODE_LABELS = {
@@ -106,6 +114,23 @@
     }
   }
 
+  async function handleRestartBringup() {
+    apiError = '';
+    apiInfo = '';
+    showBringupConfirm = false;
+    bringupBusy = true;
+    const target = isIdle ? profile : (session.profile || profile);
+    try {
+      const res = await restartBringup(target);
+      apiInfo = res.message || '运控基座已重启';
+    } catch (err) {
+      apiError = err.message;
+      dispatch('error', apiError);
+    } finally {
+      bringupBusy = false;
+    }
+  }
+
   onDestroy(() => clearInterval(clockTimer));
 </script>
 
@@ -170,10 +195,47 @@
       <time class="clock mono">{clock}</time>
     </div>
 
+    <div class="bringup-cluster" aria-label="运控基座">
+      {#if showBringupConfirm}
+        <div class="confirm-inline confirm-bringup">
+          <span>先杀再启远端 pnc，并 `/control/recover`？</span>
+          <button
+            type="button"
+            class="btn btn-amber"
+            disabled={bringupBusy}
+            on:click={handleRestartBringup}
+          >
+            {bringupBusy ? '重启中…' : '确认重启'}
+          </button>
+          <button
+            type="button"
+            class="btn btn-neutral"
+            disabled={bringupBusy}
+            on:click={() => (showBringupConfirm = false)}
+          >
+            取消
+          </button>
+        </div>
+      {:else}
+        <button
+          type="button"
+          class="btn btn-ghost-bringup"
+          disabled={bringupBusy}
+          title="杀掉远端运控基座进程后重新 bringup，并调用 /control/recover"
+          on:click={() => {
+            showStopConfirm = false;
+            showBringupConfirm = true;
+          }}
+        >
+          {bringupBusy ? '基座重启中…' : '重启运控基座'}
+        </button>
+      {/if}
+    </div>
+
     {#if !isIdle}
       {#if showStopConfirm}
         <div class="confirm-inline">
-          <span>确认结束会话？请托住小臂。</span>
+          <span>确认结束会话？小臂停、远端 pnc 保留。</span>
           <button type="button" class="btn btn-amber" on:click={handleStop}>确认</button>
           <button type="button" class="btn btn-neutral" on:click={() => (showStopConfirm = false)}>取消</button>
         </div>
@@ -192,4 +254,7 @@
 
 {#if apiError}
   <div class="topbar-error">{apiError}</div>
+{/if}
+{#if apiInfo && !apiError}
+  <div class="topbar-info">{apiInfo}</div>
 {/if}

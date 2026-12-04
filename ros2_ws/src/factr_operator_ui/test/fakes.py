@@ -47,6 +47,10 @@ class FakeSupervisor:
     def run_cleanup_stale(self):
         return True, "清理完成"
 
+    def restart_remote_bringup(self, profile=None):
+        self.last_bringup_profile = profile
+        return True, "运控基座已重启并 recover"
+
     def step_logs(self, step_id, n=200):
         return [f"log:{step_id}"]
 

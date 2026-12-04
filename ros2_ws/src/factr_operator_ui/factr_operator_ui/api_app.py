@@ -85,6 +85,10 @@ class SessionStartBody(BaseModel):
     mode: str
 
 
+class BringupRestartBody(BaseModel):
+    profile: str | None = None
+
+
 def _parse_mode(mode: str) -> UiMode | None:
     try:
         return UiMode[mode]
@@ -224,6 +228,22 @@ def create_app(
     @app.post("/api/session/cleanup_stale")
     def session_cleanup_stale():
         ok, reason = supervisor.run_cleanup_stale()
+        if not ok:
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "reason": reason},
+            )
+        return {"ok": True, "message": reason}
+
+    @app.post("/api/bringup/restart")
+    def bringup_restart(body: BringupRestartBody | None = None):
+        """Kill remote pnc → start detached → /control/recover. Keeps PC leaders."""
+        profile = None
+        if body is not None and body.profile:
+            profile = body.profile
+        elif supervisor.logic.profile():
+            profile = supervisor.logic.profile()
+        ok, reason = supervisor.restart_remote_bringup(profile)
         if not ok:
             return JSONResponse(
                 status_code=400,

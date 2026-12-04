@@ -315,12 +315,34 @@ body {
   color: var(--wait);
 }
 
+.confirm-bringup {
+  padding: 0.2rem 0.45rem;
+  background: var(--wait-tint);
+  border: 1px solid color-mix(in srgb, var(--wait) 35%, var(--border));
+  border-radius: 3px;
+}
+
+.bringup-cluster {
+  display: flex;
+  align-items: center;
+  max-width: 28rem;
+}
+
 .topbar-error {
   padding: 0.35rem 1rem;
   background: var(--danger-tint);
   color: var(--danger);
   border-bottom: 1px solid var(--border);
   border-left: 3px solid var(--danger);
+  font-size: 0.8125rem;
+}
+
+.topbar-info {
+  padding: 0.35rem 1rem;
+  background: var(--accent-tint);
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
   font-size: 0.8125rem;
 }
 
@@ -363,6 +385,21 @@ body {
   background: var(--wait-tint);
   color: var(--wait);
   border-color: color-mix(in srgb, var(--wait) 40%, var(--border));
+}
+
+.btn-ghost-bringup {
+  background: transparent;
+  color: var(--ink-muted);
+  border-color: color-mix(in srgb, var(--wait) 45%, var(--border));
+  border-style: dashed;
+  font-weight: 600;
+}
+
+.btn-ghost-bringup:hover:not(:disabled) {
+  color: var(--wait);
+  background: var(--wait-tint);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--wait) 55%, var(--border));
 }
 
 .btn-estop {

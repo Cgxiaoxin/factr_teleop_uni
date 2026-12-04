@@ -40,6 +40,16 @@ export async function retryStep() {
   return r.json();
 }
 
+export async function restartBringup(profile) {
+  const r = await fetch('/api/bringup/restart', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(profile ? { profile } : {}),
+  });
+  if (!r.ok) throw new Error(await parseError(r));
+  return r.json();
+}
+
 export async function fetchStepLogs(stepId, n = 200) {
   const r = await fetch(`/api/logs/${encodeURIComponent(stepId)}?n=${n}`);
   if (!r.ok) throw new Error(await parseError(r));

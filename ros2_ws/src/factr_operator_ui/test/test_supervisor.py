@@ -210,11 +210,12 @@ def _teleop_record_precheck_cfg(tmp_path, cleanup_commands):
     }
 
 
-def test_dagger_mode_rejected_by_default_precheck(tmp_path):
+def test_dagger_mode_uses_network_precheck(tmp_path):
     cfg = _precheck_cfg(tmp_path)
-    # Provide local teleop script path layout unused for dagger.
     (tmp_path / "docs" / "script").mkdir(parents=True, exist_ok=True)
     (tmp_path / "docs" / "script" / "start_teleop_local.sh").write_text("#!/bin/true\n")
+    # Unreachable controller → ping fails (dagger shares teleop network precheck).
+    cfg["controller_ips"] = {"thor": "user@203.0.113.1"}
     sup = SessionSupervisor(
         repo_root=str(tmp_path),
         cfg=cfg,
@@ -222,7 +223,7 @@ def test_dagger_mode_rejected_by_default_precheck(tmp_path):
     )
     ok, reason = sup.start("thor", UiMode.dagger)
     assert not ok
-    assert "teleop_record" in reason or "遥操" in reason
+    assert "ping" in reason or "SSH" in reason or "网络" in reason
 
 
 def _fake_teleop_precheck_run(calls):
@@ -311,7 +312,7 @@ def test_teleop_record_precheck_requires_local_script(tmp_path, monkeypatch):
 
 def test_controller_ip_by_profile():
     cfg = {
-        "controller_ips": {"thor": "6.6.7.101"},
+        "controller_ips": {"thor": "user@6.6.7.101"},
         "precheck": {"skip_ping": True},
         "cleanup_stale_commands": [],
         "playbook_override": {"teleop_record": []},
@@ -324,13 +325,13 @@ def test_controller_ip_by_profile():
         health_fn=lambda _k: False,
         precheck_fn=lambda: (True, "ok"),
     )
-    assert sup._controller_ip_for_profile("thor") == "6.6.7.101"
+    assert sup._controller_ip_for_profile("thor") == "user@6.6.7.101"
     assert SessionSupervisor(
         repo_root=str(Path("/tmp")),
         cfg={},
         health_fn=lambda _k: False,
         precheck_fn=lambda: (True, "ok"),
-    )._controller_ip_for_profile("thor") == "6.6.7.101"
+    )._controller_ip_for_profile("thor") == "user@6.6.7.101"
 
 
 def test_retry_step_recovers_after_failed(tmp_path, monkeypatch):
@@ -360,3 +361,39 @@ def test_retry_step_recovers_after_failed(tmp_path, monkeypatch):
     sup.tick()
     sup.tick()
     assert sup.logic.state() == SessionState.READY
+
+
+def test_restart_remote_bringup_runs_script(tmp_path, monkeypatch):
+    script = tmp_path / "docs" / "script" / "restart_remote_bringup.sh"
+    script.parent.mkdir(parents=True)
+    script.write_text("#!/bin/bash\necho restarted\n")
+    script.chmod(0o755)
+
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append((argv, kwargs.get("env", {})))
+
+        class R:
+            returncode = 0
+            stdout = "recover ok"
+            stderr = ""
+
+        return R()
+
+    monkeypatch.setattr("factr_operator_ui.supervisor.subprocess.run", fake_run)
+    sup = _make_supervisor(
+        tmp_path,
+        {
+            **_mock_cfg(),
+            "controller_ips": {"thor": "user@6.6.7.101"},
+            "body_ips": {"thor": "6.6.7.191"},
+        },
+        {},
+    )
+    ok, reason = sup.restart_remote_bringup("thor")
+    assert ok, reason
+    assert calls
+    env = calls[0][1]
+    assert env["ROBOT_PROFILE"] == "thor"
+    assert env["REMOTE_SSH"] == "user@6.6.7.101"

@@ -49,6 +49,21 @@ THOR/ORIN → DAgger → 启动会话：
 
 DAgger 干预命令经 SSH 发到远端 `/skye/intervention_cmd`（PC↔Thor 遥操走 ZMQ，不共 Domain）。
 
+## 运控基座生命周期
+
+- **结束会话 / Ctrl+C**：停本机 leaders 与 SSH 日志尾；**远端 pnc 默认保留**
+- **再次启动会话**：若 pnc 已在，只调 `/control/recover`（故障恢复 Active），不整栈重拉
+- **UI「重启运控基座」**：先杀远端 pnc，再 detach bringup + recover（顶栏虚线按钮）
+
+```bash
+# 仅杀掉后台运控基座（Thor/Orin）
+ROBOT_PROFILE=thor ./docs/script/kill_remote_bringup.sh
+ROBOT_PROFILE=orin ./docs/script/kill_remote_bringup.sh
+
+# 杀掉并重新 bringup + recover
+ROBOT_PROFILE=thor ./docs/script/restart_remote_bringup.sh
+```
+
 ## CLI
 
 ```bash
