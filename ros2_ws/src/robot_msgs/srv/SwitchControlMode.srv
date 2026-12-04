@@ -1,0 +1,21 @@
+# 切换 RT 自由度、参考执行路径和 SDK 模式；Control 须 Active。
+# 请求与当前配置相同时直接成功；实际切换前须取消在途有限 Action。
+uint8 TRAJECTORY=0
+uint8 JOINT_DIRECT=1
+
+# TRAJECTORY 接收 Trajectory；JOINT_DIRECT 只接收 JointCommand 关节位置。
+uint8 control_mode
+
+# SDK 模式：position / impedance 接受上述输入；drag / idle 只发布观测。
+string servoing_mode
+# L / R：仅切换指定臂的 SDK 模式；空字符串：双臂。control_mode 始终全局生效。
+string arm
+
+# RT 自由度配置：A 左臂、B 右臂、AB 双臂；W 预留。空字符串保留当前配置。
+# 修改配置时 arm 留空；成功响应后再发布目标。
+string rt_group
+
+---
+# true 表示切换完成；false 时读取 message，操作可能仍在途，不能假设已撤销。
+bool success
+string message

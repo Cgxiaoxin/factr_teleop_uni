@@ -1,0 +1,15 @@
+# 设置头部或躯干的绝对关节位置。
+# 填写完整关节组，旋转关节用 rad，移动关节用 m。
+# Control Active 时双臂须为 idle，且 wait 须使用默认值或 true。
+string[] joint_names
+# 与 joint_names 等长的绝对位置。
+float64[] positions
+
+# 速度及其他设备参数使用机器人 nrt 配置。
+# true 等待设备完成后返回，false 提交后返回；默认 true。
+bool[<=1] wait
+---
+bool success
+# 失败时 error / timeout / invalid_input；成功时为空。
+string failure_kind
+string message

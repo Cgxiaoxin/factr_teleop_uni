@@ -1,0 +1,15 @@
+# 执行已有轨迹，提供进度、结果和取消；持续更新轨迹使用 control/trajectory topic。
+# 一次处理一个 Goal；更换轨迹前先取消并等待结果。
+robot_msgs/Trajectory trajectory
+---
+# succeeded / failed / cancelled；协议保留 superseded，当前不接受新 Goal 抢占。
+string state
+# failed 时为 error / timeout / invalid_input；其他终态为空。
+string failure_kind
+# 错误或结果说明，不根据文字判断成功。
+string message
+---
+# 轨迹点索引，用于显示执行进度。
+uint32 reference_index
+# 轨迹相对时间，用于显示执行进度。
+builtin_interfaces/Duration reference_time

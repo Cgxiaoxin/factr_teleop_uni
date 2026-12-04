@@ -1,0 +1,13 @@
+# 请求规划并执行无时间几何目标/路径；用于 Task 或独立外部应用。
+# 一次处理一个 Goal；更换任务前先取消并等待结果。
+robot_msgs/Primitive primitive
+---
+# succeeded / failed / cancelled；协议保留 superseded，当前不接受新 Goal 抢占。
+string state
+# failed 时为 error / timeout / invalid_input；其他终态为空。
+string failure_kind
+# 供人阅读的上下文，不根据文字判断成功。
+string message
+---
+# 最新语义阶段 planning / executing；进度可跳过中间状态，完成应看 Result。
+string phase

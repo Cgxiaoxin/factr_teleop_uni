@@ -35,8 +35,8 @@ source ~/wbc_ws/x_wbc/install/setup.bash
 
 ```bash
 source /opt/ros/humble/setup.bash
-source /data/coding/tianji/wbc_python/install/setup.bash   # robot_msgs（外部仓，按本机实际路径）
 # 本仓库 ros2_ws：在仓库根执行（repo 根 = docs 的上一级）
+# robot_msgs 已内置在 ros2_ws/src/robot_msgs，随本仓一起编译，无需外部工作区
 source ./ros2_ws/install/setup.bash
 ```
 

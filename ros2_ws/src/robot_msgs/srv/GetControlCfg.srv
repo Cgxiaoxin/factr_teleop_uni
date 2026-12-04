@@ -1,0 +1,28 @@
+# 查询当前模式、关节名称和设备限位；请求为空。
+---
+# 只有 success=true 时才使用下面的数据；失败原因在 message。
+bool success
+string message
+
+# SwitchControlMode 中的 TRAJECTORY / JOINT_DIRECT 常量。
+uint8 control_mode
+# 当前 RT 自由度配置。A 为左臂，B 为右臂，AB 为双臂。
+string rt_group
+# arm_names 为 L/R；arm_servoing_modes 按索引返回各臂 SDK 模式，未选定时为空字符串。
+string[] arm_names
+string[] arm_servoing_modes
+# 当前支持 position / impedance / drag / idle。
+string[] supported_servoing_modes
+
+# 模型关节名称，按模型顺序返回。
+string[] joint_names
+
+# 已读取的设备位置限位；名称与上下界一一对齐，单位 rad/m。
+# 设备未提供时为空；最终控制约束结合 URDF 与部署配置。
+string[] position_limit_names
+float64[] position_lower
+float64[] position_upper
+
+# 已读取的设备速度限位快照，名称与值对齐，单位 rad/s 或 m/s。
+string[] velocity_limit_names
+float64[] velocity_limits
