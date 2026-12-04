@@ -154,10 +154,11 @@ ros2 launch hitl_dagger hitl_thor.launch.py \
 
 说明：
 
-- 初始 `AUTONOMOUS`；arbiter **本机** 切 WBC `TRAJECTORY`
+- 会话默认 `IDLE`（不自动推理）；`i` / `start_policy` → `AUTONOMOUS` 后 arbiter **本机** 切 WBC `TRAJECTORY`
 - `policy_mpc_client` 仅 `AUTONOMOUS` 发 `/control/trajectory`；observation 带 `task`（须与 5090/wired 一致）
 - ZMQ `:5600` 收 PC 主臂 → `/skye/teleop_*`；回传 `/follower/*/joint_states`
-- 键盘（本机 SSH）：`q` 接管 → 等 SYNCED → `e` 遥操 → `w` 交还
+- 键盘（本机 SSH）：`i` 开始推理 → `q` 接管 → 等 SYNCED → `e` 遥操 → `w` 交还
+- Orin：`ssh nvidia@6.6.7.190`，`robot_profile:=orin` / `ROBOT_PROFILE=orin`；bringup 同路径 `pnc_gento_orin`；**相机启动暂不加**
 
 ---
 
@@ -241,6 +242,28 @@ ros2 topic hz /control/trajectory
 **`q` → 同步（ZMQ 路径，勿在 PC 手发 sync）：**
 
 Thor arbiter 在 takeover 后先切 WBC/`hold_current`，等 `JOINT_DIRECT` 成功且 `/follower` 连续新鲜约 0.4s（上限 4s）再发 `/mode/switch_sync`，由网关桥到 PC；**不需要**在 PC 再 `ros2 topic pub /mode/switch_sync`。数秒内 PC leader 应离开 `IDLE`，日志出现 `TELEOP_SYNCING` → `SYNCED`，主臂抬至与从臂对齐。门控超时看 Thor 日志 `sync_start_timeout`（需 `w` 回 AUTONOMOUS 再 `q`）。
+
+**模式切换侧命令（会话默认 `IDLE`，不自动推理）：**
+
+- 「开始推理」→ `AUTONOMOUS`（`start_policy` / `i`）
+- 「接管同步」→ `HANDOVER_SYNC`（`takeover` / `q`）
+- 「进入遥操」→ `HUMAN`（`enter_teleop` / `e`，需 SYNCED）
+- 「交还策略」→ `AUTONOMOUS`（`return` / `w`）
+
+| 操作 | intervention `data` | 键盘 | 目标状态 |
+|------|---------------------|------|----------|
+| 开始推理 | `start_policy` | `i` | `IDLE` → **AUTONOMOUS** |
+| 接管同步 | `takeover` | `q` | `AUTONOMOUS` → **HANDOVER_SYNC** |
+| 进入遥操 | `enter_teleop` | `e` | `HANDOVER_SYNC` → **HUMAN** |
+| 交还策略 | `return` | `w` | → **AUTONOMOUS** |
+
+```bash
+# 远端 Domain 0（Thor/Orin）示例；PC 经 Operator UI 则走 SSH 桥，不必本机同域
+ros2 topic pub --once /skye/intervention_cmd std_msgs/msg/String '{data: start_policy}'
+ros2 topic pub --once /skye/intervention_cmd std_msgs/msg/String '{data: takeover}'
+ros2 topic pub --once /skye/intervention_cmd std_msgs/msg/String '{data: enter_teleop}'
+ros2 topic pub --once /skye/intervention_cmd std_msgs/msg/String '{data: return}'
+```
 
 ```bash
 # Thor
