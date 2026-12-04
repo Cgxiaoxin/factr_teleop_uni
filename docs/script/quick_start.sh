@@ -24,7 +24,7 @@ cleanup() {
 }
 trap cleanup INT TERM EXIT
 
-echo "[quick_start] starting Thor bringup in background..."
+echo "[quick_start] starting remote bringup (profile=${ROBOT_PROFILE:-thor}) in background..."
 bash "${SCRIPT_DIR}/start_thor_bringup.sh" &
 THOR_PID=$!
 
