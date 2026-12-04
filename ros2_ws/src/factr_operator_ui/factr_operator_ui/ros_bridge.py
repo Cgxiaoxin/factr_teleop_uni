@@ -30,10 +30,16 @@ _STRING_OPS: dict[str, tuple[str, str]] = {
     "switch_teleop": ("/mode/switch_teleop", "switch_teleop"),
     "switch_stop": ("/mode/switch_stop", "switch_stop"),
     "align_cancel": ("/mode/align_cancel", "align_cancel"),
+    "start_policy": ("/skye/intervention_cmd", "start_policy"),
     "takeover": ("/skye/intervention_cmd", "takeover"),
     "enter_teleop": ("/skye/intervention_cmd", "enter_teleop"),
     "return": ("/skye/intervention_cmd", "return"),
 }
+
+# Dagger intervention lives on remote DOMAIN 0; PC leaders are Domain 42 / ZMQ.
+_DAGGER_REMOTE_OPS = frozenset(
+    {"start_policy", "takeover", "enter_teleop", "return"}
+)
 
 _TRIGGER_OPS: dict[str, str] = {
     "emergency_stop": "/follower/emergency_stop",
@@ -144,13 +150,12 @@ class RosBridge:
         from sensor_msgs.msg import JointState
         from std_msgs.msg import String
 
-        ControlMode = None  # HITL DAgger not used in factr_operator_ui v1
-
         self._node = node
         self._ui_mode: UiMode | None = None
         self._robot_profile: str | None = None
         self._cb_group = ReentrantCallbackGroup()
         self._repo_root = repo_root
+        self._cfg = cfg or {}
         self._leader_gate = leader_gate or LeaderArmGate()
         teardown_cfg = (cfg or {}).get("teardown") or {}
         self._leader_gate_container = str(
@@ -162,6 +167,8 @@ class RosBridge:
         self._leader_gate_timeout_s = LEADER_GATE_TIMEOUT_S
         self._script_runner = script_runner
         self._dispatch_lock = threading.Lock()
+        self._hitl_poll_lock = threading.Lock()
+        self._hitl_poll_at = 0.0
 
         self._joint_states_stamp: float | None = None
         self._align_stamp: float | None = None
@@ -289,6 +296,8 @@ class RosBridge:
         return self._node is not None and rclpy.ok()
 
     def mailbox(self) -> dict[str, Any]:
+        if self._ui_mode == UiMode.dagger:
+            self._maybe_poll_remote_hitl()
         return {
             "teleop_state": self._teleop_state,
             "align_status": self._align_status,
@@ -314,6 +323,8 @@ class RosBridge:
                 self._align_stamp, ALIGN_FRESHNESS_S
             )
         if key == "arbiter":
+            if self._ui_mode == UiMode.dagger:
+                self._maybe_poll_remote_hitl()
             return self._is_fresh(self._control_mode_stamp, FRESHNESS_S)
         if key in ("teleop", "marvin"):
             return (
@@ -345,11 +356,15 @@ class RosBridge:
 
             kind, target, payload = plan
             if kind == "string":
-                # Lock only when teleop actually enters SYNCING/SYNCED/TELEOP
-                # (see note_teleop_state). Locking on mere switch_sync publish
-                # froze 关左/右臂 after a failed preflight while left kept syncing.
+                if (
+                    self._ui_mode == UiMode.dagger
+                    and op in _DAGGER_REMOTE_OPS
+                ):
+                    return self._remote_intervention_pub(payload)
                 return self._publish_string(target, payload)
             if kind == "trigger":
+                if self._ui_mode == UiMode.dagger and op == "emergency_stop":
+                    return self._remote_trigger("/follower/emergency_stop")
                 return self._call_trigger(target, op)
             if kind == "leader_gate":
                 if self._leader_gate.snapshot().get("locked"):
@@ -548,3 +563,101 @@ class RosBridge:
             return False
         client = self._get_trigger_client(service)
         return client.service_is_ready()
+
+    def _remote_ssh_host(self) -> str:
+        profile = (self._robot_profile or "thor").strip().lower()
+        ips = (self._cfg or {}).get("controller_ips") or {}
+        if profile == "orin":
+            return str(ips.get("orin") or os.environ.get("REMOTE_SSH") or "nvidia@6.6.7.190")
+        return str(ips.get("thor") or os.environ.get("REMOTE_SSH") or "user@6.6.7.101")
+
+    def _remote_bash(self, remote_cmd: str, *, timeout_s: float = 20.0) -> tuple[bool, str]:
+        host = self._remote_ssh_host()
+        # If host is bare IP, prefix default user.
+        if "@" not in host:
+            host = ("nvidia@" if (self._robot_profile or "") == "orin" else "user@") + host
+        argv = [
+            "ssh",
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "ConnectTimeout=5",
+            host,
+            f"bash -lc {remote_cmd!r}",
+        ]
+        try:
+            result = subprocess.run(
+                argv, capture_output=True, text=True, timeout=timeout_s, check=False
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return False, f"SSH 失败 ({host}): {exc}"
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "").strip()
+            return False, detail or f"SSH 命令失败: {host}"
+        return True, (result.stdout or "").strip()
+
+    def _remote_intervention_pub(self, data: str) -> tuple[bool, str]:
+        # Domain 0 on remote; source ROS lightly for ros2 CLI.
+        remote = (
+            "export ROS_DOMAIN_ID=0; "
+            "source /opt/ros/jazzy/setup.bash 2>/dev/null || "
+            "source /opt/ros/humble/setup.bash; "
+            f"ros2 topic pub --once /skye/intervention_cmd "
+            f"std_msgs/msg/String \"{{data: {data}}}\""
+        )
+        ok, detail = self._remote_bash(remote, timeout_s=25.0)
+        if ok:
+            # Optimistic: start_policy → AUTONOMOUS etc. Poll will correct.
+            if data == "start_policy":
+                self._hitl_mode = "AUTONOMOUS"
+            elif data == "takeover":
+                self._hitl_mode = "HANDOVER_SYNC"
+            elif data == "enter_teleop":
+                self._hitl_mode = "HUMAN"
+            elif data == "return":
+                self._hitl_mode = "AUTONOMOUS"
+            self._control_mode_stamp = time.monotonic()
+        return ok, detail
+
+    def _remote_trigger(self, service: str) -> tuple[bool, str]:
+        remote = (
+            "export ROS_DOMAIN_ID=0; "
+            "source /opt/ros/jazzy/setup.bash 2>/dev/null || "
+            "source /opt/ros/humble/setup.bash; "
+            f"ros2 service call {service} std_srvs/srv/Trigger '{{}}'"
+        )
+        return self._remote_bash(remote, timeout_s=25.0)
+
+    def _maybe_poll_remote_hitl(self) -> None:
+        now = time.monotonic()
+        if now - self._hitl_poll_at < 1.0:
+            return
+        if not self._hitl_poll_lock.acquire(blocking=False):
+            return
+        try:
+            self._hitl_poll_at = now
+            remote = (
+                "export ROS_DOMAIN_ID=0; "
+                "source /opt/ros/jazzy/setup.bash 2>/dev/null || "
+                "source /opt/ros/humble/setup.bash; "
+                "timeout 2 ros2 topic echo /skye/control_mode --once 2>/dev/null "
+                "| awk '/^mode:/{print $2; exit}'"
+            )
+            ok, out = self._remote_bash(remote, timeout_s=12.0)
+            if ok and out:
+                mode = out.strip().strip("'\"")
+                if mode:
+                    self._hitl_mode = mode
+                    self._control_mode_stamp = time.monotonic()
+                    if mode == "AUTONOMOUS":
+                        self._hitl_source = "policy"
+                    elif mode == "IDLE":
+                        self._hitl_source = "idle"
+                    elif mode == "HANDOVER_SYNC":
+                        self._hitl_source = "hold"
+                    elif mode == "HUMAN":
+                        self._hitl_source = "teleop"
+                    elif mode == "FAULT":
+                        self._hitl_source = "fault"
+        finally:
+            self._hitl_poll_lock.release()

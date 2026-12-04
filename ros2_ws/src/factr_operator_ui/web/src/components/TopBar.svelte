@@ -13,9 +13,10 @@
   let apiError = '';
   let showStopConfirm = false;
 
-  const PROFILE_LABELS = { thor: 'THOR' };
+  const PROFILE_LABELS = { thor: 'THOR', orin: 'ORIN' };
   const MODE_LABELS = {
     teleop_record: '双臂遥操',
+    dagger: 'DAgger',
   };
   const STATE_LABELS = {
     IDLE: '空闲',
@@ -116,7 +117,7 @@
       <div class="control-group" aria-label="机台选择">
         <span class="control-label">机台</span>
         <div class="segmented">
-          {#each ['thor'] as p}
+          {#each ['thor', 'orin'] as p}
             <button
               type="button"
               class:selected={profile === p}
@@ -128,9 +129,19 @@
         </div>
       </div>
 
-      <div class="control-group" aria-label="模式">
+      <div class="control-group" aria-label="模式选择">
         <span class="control-label">模式</span>
-        <span class="lock-value">{MODE_LABELS.teleop_record}</span>
+        <div class="segmented">
+          {#each ['teleop_record', 'dagger'] as m}
+            <button
+              type="button"
+              class:selected={mode === m}
+              on:click={() => (mode = m)}
+            >
+              {MODE_LABELS[m]}
+            </button>
+          {/each}
+        </div>
       </div>
 
       <button type="button" class="btn btn-primary" on:click={handleStart}>

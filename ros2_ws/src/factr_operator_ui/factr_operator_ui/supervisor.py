@@ -28,7 +28,8 @@ _DEFAULT_DRIVER_CLEANUP: list[list[str]] = [
 
 # Fallback when config/default.yaml has no controller_ips map.
 _DEFAULT_CONTROLLER_IPS: dict[str, str] = {
-    "thor": "6.6.7.101",
+    "thor": "user@6.6.7.101",
+    "orin": "nvidia@6.6.7.190",
 }
 
 
@@ -320,11 +321,19 @@ class SessionSupervisor:
         if not ok:
             return False, reason
 
-        controller_ip = self._controller_ip_for_profile(profile)
-        thor_ssh = os.environ.get("THOR_SSH", f"user@{controller_ip}")
+        controller = self._controller_ip_for_profile(profile)
+        # controller may be user@host or bare IP.
+        if "@" in controller:
+            thor_ssh = controller
+            ping_host = controller.split("@", 1)[1]
+        else:
+            key = (profile or "thor").strip().lower()
+            user = "nvidia" if key == "orin" else "user"
+            thor_ssh = os.environ.get("THOR_SSH") or os.environ.get("REMOTE_SSH") or f"{user}@{controller}"
+            ping_host = controller
         try:
             ping = subprocess.run(
-                ["ping", "-c", "1", "-W", "1", controller_ip],
+                ["ping", "-c", "1", "-W", "1", ping_host],
                 capture_output=True,
                 text=True,
                 timeout=5.0,
@@ -332,7 +341,7 @@ class SessionSupervisor:
         except (OSError, subprocess.TimeoutExpired) as exc:
             return False, f"网络预检失败: {exc}"
         if ping.returncode != 0:
-            return False, f"无法 ping 通 Thor ({controller_ip})"
+            return False, f"无法 ping 通 {ping_host}"
 
         try:
             ssh = subprocess.run(
@@ -413,6 +422,6 @@ class SessionSupervisor:
     def _default_precheck(self) -> tuple[bool, str]:
         profile = self.logic.profile()
         mode = self.logic.mode()
-        if mode == UiMode.teleop_record:
+        if mode in (UiMode.teleop_record, UiMode.dagger):
             return self._teleop_record_precheck(profile)
-        return False, "当前仅支持遥操会话（teleop_record）"
+        return False, "不支持的会话模式"

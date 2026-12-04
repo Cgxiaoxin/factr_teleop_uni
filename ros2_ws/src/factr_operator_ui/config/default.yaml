@@ -1,24 +1,35 @@
-# FACTR operator UI defaults (dual-arm teleop console).
+# FACTR operator UI defaults.
 bind_host: "127.0.0.1"
 port: 8765
 step_timeout_s: 180.0
 log_ring_size: 2000
 pending_timeout_s: 8.0
 side: dual
+ros_domain_id_remote: "0"
+inference_endpoint: "tcp://192.168.201.253:5557"
 
 features:
   leader_arm_gate: true
 
-# SSH host / ping target for Thor (bringup machine).
+# SSH targets (user@host). Body IP overrides for gento.yaml are in docs/script/lib/env.sh.
 controller_ips:
-  thor: "6.6.7.101"
+  thor: "user@6.6.7.101"
+  orin: "nvidia@6.6.7.190"
+
+body_ips:
+  thor: "6.6.7.191"
+  orin: "6.6.7.190"
 
 cleanup_stale_commands:
   - ["pkill", "-f", "factr_wbc.launch"]
+  - ["pkill", "-f", "factr_leader_zmq"]
   - ["pkill", "-f", "factr_leader_driver"]
   - ["pkill", "-f", "wbc_robot_bridge"]
   - ["pkill", "-f", "start_thor_bringup"]
+  - ["pkill", "-f", "start_remote_hitl"]
   - ["pkill", "-f", "pnc_gento_thor"]
+  - ["pkill", "-f", "pnc_gento_orin"]
+  - ["pkill", "-f", "hitl_thor.launch"]
 
 teardown:
   disable_leader: false

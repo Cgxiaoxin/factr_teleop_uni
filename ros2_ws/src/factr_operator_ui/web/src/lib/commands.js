@@ -6,7 +6,7 @@ const TELEOP_OPS = [
   'switch_teleop',
   'switch_stop',
 ];
-const DAGGER_OPS = ['takeover', 'enter_teleop', 'return'];
+const DAGGER_OPS = ['start_policy', 'takeover', 'enter_teleop', 'return'];
 
 export function commandAllowed(op, snapshot) {
   if (!snapshot) {
@@ -57,7 +57,14 @@ export function commandAllowed(op, snapshot) {
     return { allowed: false, reason: '当前为 DAgger 模式，无法执行遥操命令' };
   }
   if (DAGGER_OPS.includes(op) && mode !== 'dagger') {
-    return { allowed: false, reason: '当前为遥操数采模式，无法执行接管/交还' };
+    return { allowed: false, reason: '当前为遥操模式，无法执行 DAgger 命令' };
+  }
+
+  if (op === 'start_policy') {
+    if (hitlMode && hitlMode !== 'IDLE') {
+      return { allowed: false, reason: '仅在 IDLE 时可开始推理' };
+    }
+    return { allowed: true, reason: '' };
   }
 
   if (op === 'return') {
@@ -69,14 +76,14 @@ export function commandAllowed(op, snapshot) {
 
   if (op === 'takeover') {
     if (hitlMode !== 'AUTONOMOUS') {
-      return { allowed: false, reason: '仅在自主模式（AUTONOMOUS）时可同步接管' };
+      return { allowed: false, reason: '仅在自主模式（AUTONOMOUS）时可接管同步' };
     }
     return { allowed: true, reason: '' };
   }
 
   if (op === 'enter_teleop') {
     if (hitlMode !== 'HANDOVER_SYNC') {
-      return { allowed: false, reason: '请先点击「同步」进入接管对齐' };
+      return { allowed: false, reason: '请先点击「接管同步」进入对齐' };
     }
     if (teleopState !== 'SYNCED') {
       return { allowed: false, reason: '请等待小臂同步完成（SYNCED）后再进入遥操' };

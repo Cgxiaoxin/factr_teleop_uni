@@ -12,23 +12,23 @@
 
   $: hitlMode = snapshot?.hitl?.mode;
   $: hitlSource = snapshot?.hitl?.source;
-  $: recording = snapshot?.recording?.active;
+  $: teleopState = snapshot?.teleop?.state;
   $: hitlClass = hitlModeClass(hitlMode);
 
   function hitlModeClass(mode) {
     if (mode === 'HUMAN') return 'hitl-human';
     if (mode === 'HANDOVER_SYNC') return 'hitl-sync';
     if (mode === 'AUTONOMOUS') return 'hitl-auto';
+    if (mode === 'IDLE') return 'hitl-idle';
     return 'hitl-unknown';
   }
 
-  // Bind these in markup (not via check()) so Svelte tracks snapshot updates.
+  $: gateStart = commandAllowed('start_policy', snapshot);
   $: gateTakeover = commandAllowed('takeover', snapshot);
   $: gateEnter = commandAllowed('enter_teleop', snapshot);
   $: gateReturn = commandAllowed('return', snapshot);
-  $: gateRecStart = commandAllowed('recorder_start', snapshot);
-  $: gateRecStop = commandAllowed('recorder_stop', snapshot);
   $: pendingOp = snapshot?.pending_op;
+  $: commandBusy = !!busyOp || !!pendingOp;
 
   async function run(op) {
     const gate = commandAllowed(op, snapshot);
@@ -51,22 +51,32 @@
 {#if hitlSource}
   <p class="hitl-source mono">source: {hitlSource}</p>
 {/if}
+<p class="mono teleop-line">teleop: {teleopState ?? '—'}</p>
 
 <div class="action-grid action-grid-dagger">
   <button
     type="button"
     class="btn btn-primary action-btn action-btn-large"
-    disabled={!gateTakeover.allowed || busyOp === 'takeover' || !!pendingOp}
-    title={gateTakeover.reason || '同步：策略 hold + 小臂跟大臂'}
-    on:click={() => run('takeover')}
+    disabled={!gateStart.allowed || commandBusy}
+    title={gateStart.reason || 'IDLE → AUTONOMOUS'}
+    on:click={() => run('start_policy')}
   >
-    同步
+    开始推理
   </button>
   <button
     type="button"
     class="btn btn-primary action-btn action-btn-large"
-    disabled={!gateEnter.allowed || busyOp === 'enter_teleop' || !!pendingOp}
-    title={gateEnter.reason || '确认对齐后再进入遥操（HUMAN）'}
+    disabled={!gateTakeover.allowed || commandBusy}
+    title={gateTakeover.reason || 'AUTONOMOUS → HANDOVER_SYNC'}
+    on:click={() => run('takeover')}
+  >
+    接管同步
+  </button>
+  <button
+    type="button"
+    class="btn btn-primary action-btn action-btn-large"
+    disabled={!gateEnter.allowed || commandBusy}
+    title={gateEnter.reason || 'HANDOVER_SYNC → HUMAN'}
     on:click={() => run('enter_teleop')}
   >
     进入遥操
@@ -74,35 +84,35 @@
   <button
     type="button"
     class="btn btn-amber action-btn action-btn-large"
-    disabled={!gateReturn.allowed || busyOp === 'return' || !!pendingOp}
-    title={gateReturn.reason || '交还控制权'}
+    disabled={!gateReturn.allowed || commandBusy}
+    title={gateReturn.reason || '交还 → AUTONOMOUS'}
     on:click={() => run('return')}
   >
-    交还
+    交还策略
   </button>
 </div>
 <SyncCoach coach={snapshot?.sync_coach} enterLabel="进入遥操" />
 
-<h3 class="panel-subtitle">HITL 录制</h3>
-<p class="rec-status mono">{recording ? '录制进行中' : '未录制'}</p>
-
-<div class="action-grid action-grid-rec">
-  <button
-    type="button"
-    class="btn btn-primary action-btn"
-    disabled={!gateRecStart.allowed || busyOp === 'recorder_start' || !!pendingOp}
-    title={gateRecStart.reason || '开始录制'}
-    on:click={() => run('recorder_start')}
-  >
-    开始录制
-  </button>
-  <button
-    type="button"
-    class="btn btn-amber action-btn"
-    disabled={!gateRecStop.allowed || busyOp === 'recorder_stop' || !!pendingOp}
-    title={gateRecStop.reason || '停止录制'}
-    on:click={() => run('recorder_stop')}
-  >
-    停止录制
-  </button>
-</div>
+<style>
+  .hitl-display {
+    font-size: 1.4rem;
+    margin: 0.25rem 0;
+  }
+  .hitl-auto { color: #3d9a5f; }
+  .hitl-sync { color: #c48a2a; }
+  .hitl-human { color: #3b7ddd; }
+  .hitl-idle { color: #888; }
+  .hitl-source, .teleop-line {
+    margin: 0 0 0.75rem;
+    opacity: 0.8;
+    font-size: 0.85rem;
+  }
+  .action-grid-dagger {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .action-btn-large {
+    min-height: 2.75rem;
+  }
+</style>

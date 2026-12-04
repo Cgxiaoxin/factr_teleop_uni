@@ -69,6 +69,7 @@ def test_playbook_for_teleop_record():
     assert steps[0]["health_key"] == "thor"
     assert steps[0]["env"]["ROBOT_PROFILE"] == "thor"
     assert steps[0]["env"]["ROBOT_IP"] == "6.6.7.101"
+    assert steps[0]["env"]["ROBOT_BODY_IP"] == "6.6.7.191"
     assert steps[0]["env"]["SIDE"] == "dual"
     assert steps[1]["argv"] == [
         "bash",
@@ -77,9 +78,18 @@ def test_playbook_for_teleop_record():
     assert steps[1]["health_key"] == "teleop"
 
 
-def test_playbook_for_dagger_rejected():
-    with pytest.raises(ValueError, match="DAgger"):
-        playbook_for(UiMode.dagger, "/repo", "thor", {})
+def test_playbook_for_dagger():
+    repo = "/data/repo"
+    steps = playbook_for(UiMode.dagger, repo, "thor", {"step_timeout_s": 90.0})
+    assert [s["id"] for s in steps] == ["thor_bringup", "hitl", "leaders"]
+    assert steps[1]["argv"][1].endswith("start_remote_hitl.sh")
+    assert steps[2]["argv"][1].endswith("start_dagger_local.sh")
+
+
+def test_playbook_orin_body_ip_env():
+    steps = playbook_for(UiMode.teleop_record, "/repo", "orin", {})
+    assert steps[0]["env"]["ROBOT_PROFILE"] == "orin"
+    assert steps[0]["env"]["ROBOT_BODY_IP"] == "6.6.7.190"
 
 
 def test_process_step_terminate_killpg_permission_error():

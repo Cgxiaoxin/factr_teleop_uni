@@ -12,6 +12,7 @@ def test_allowed_ops_exact_set():
             "align_cancel",
             "recorder_start",
             "recorder_stop",
+            "start_policy",
             "takeover",
             "enter_teleop",
             "return",

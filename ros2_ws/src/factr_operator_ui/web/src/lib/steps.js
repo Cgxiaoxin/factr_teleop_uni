@@ -1,29 +1,37 @@
-/** Startup + runtime step definitions for FACTR teleop. */
+/** Startup + runtime step definitions. */
 
 export const TELEOP_STEPS = [
   { id: 'precheck', label: '预检' },
-  { id: 'thor_bringup', label: 'Thor 基座', logId: 'thor_bringup' },
+  { id: 'thor_bringup', label: '运控基座', logId: 'thor_bringup' },
   { id: 'teleop', label: '本机 Teleop', logId: 'teleop' },
   { id: 'sync', label: '小臂同步' },
   { id: 'teleop_run', label: '遥操' },
 ];
 
+export const DAGGER_STEPS = [
+  { id: 'precheck', label: '预检' },
+  { id: 'thor_bringup', label: '运控基座', logId: 'thor_bringup' },
+  { id: 'hitl', label: 'HITL 栈', logId: 'hitl' },
+  { id: 'leaders', label: 'PC Leaders', logId: 'leaders' },
+  { id: 'control', label: '控制权' },
+];
+
 const PLAYBOOK_IDS = {
   teleop_record: ['thor_bringup', 'teleop'],
+  dagger: ['thor_bringup', 'hitl', 'leaders'],
 };
 
 export function stepsForMode(mode) {
+  if (mode === 'dagger') return DAGGER_STEPS;
   return TELEOP_STEPS;
 }
 
-/**
- * @returns {'pending' | 'active' | 'done' | 'skipped'}
- */
 export function stepStatus(step, ctx) {
   const {
     sessionState,
     currentStepId,
     teleopState,
+    hitlMode,
     health,
   } = ctx;
 
@@ -81,6 +89,13 @@ export function stepStatus(step, ctx) {
   if (step.id === 'teleop_run') {
     if (teleopState === 'TELEOP') return 'done';
     if (teleopState === 'SYNCED') return 'active';
+    return 'pending';
+  }
+
+  if (step.id === 'control') {
+    if (hitlMode === 'IDLE') return 'pending';
+    if (hitlMode === 'HANDOVER_SYNC') return 'active';
+    if (['HUMAN', 'AUTONOMOUS'].includes(hitlMode)) return 'done';
     return 'pending';
   }
 

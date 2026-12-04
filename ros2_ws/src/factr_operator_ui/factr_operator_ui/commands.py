@@ -13,6 +13,7 @@ ALLOWED_OPS: frozenset[str] = frozenset(
         "align_cancel",
         "recorder_start",
         "recorder_stop",
+        "start_policy",
         "takeover",
         "enter_teleop",
         "return",
@@ -49,7 +50,7 @@ _TELEOP_OPS = frozenset(
     }
 )
 
-_DAGGER_OPS = frozenset({"takeover", "enter_teleop", "return"})
+_DAGGER_OPS = frozenset({"start_policy", "takeover", "enter_teleop", "return"})
 
 _COMMON_OPS = frozenset(
     {
@@ -119,6 +120,13 @@ def command_allowed(
         if mode != UiMode.dagger:
             return False, "当前为遥操数采模式，无法执行接管/交还"
 
+    if op == "start_policy":
+        if mode != UiMode.dagger:
+            return False, "仅 DAgger 模式可开始推理"
+        if hitl_mode not in (None, "IDLE"):
+            return False, "仅在 IDLE 时可开始推理"
+        return True, ""
+
     if op == "return":
         if hitl_mode not in ("HUMAN", "HANDOVER_SYNC"):
             return False, "仅在同步或人工控制时可交还"
@@ -126,12 +134,12 @@ def command_allowed(
 
     if op == "takeover":
         if hitl_mode != "AUTONOMOUS":
-            return False, "仅在自主模式（AUTONOMOUS）时可同步接管"
+            return False, "仅在自主模式（AUTONOMOUS）时可接管同步"
         return True, ""
 
     if op == "enter_teleop":
         if hitl_mode != "HANDOVER_SYNC":
-            return False, "请先点击「同步」进入接管对齐"
+            return False, "请先点击「接管同步」进入对齐"
         if teleop_state != "SYNCED":
             return False, "请等待小臂同步完成（SYNCED）后再进入遥操"
         return True, ""

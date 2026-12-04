@@ -16,13 +16,13 @@ def next_hint(
     mode = session.mode()
 
     if state == SessionState.IDLE:
-        return "确认机台 THOR 后点击「启动会话」"
+        return "选择机台（THOR / ORIN）与模式后启动会话"
 
     if state == SessionState.PRECHECK:
         return "正在进行预检（清理残留 / ping / SSH），请稍候…"
 
     if state == SessionState.STARTING:
-        return "正在启动 Thor bringup 与本机 factr_wbc，请等待就绪"
+        return "正在启动子系统，请等待全部步骤就绪"
 
     if state == SessionState.FAILED:
         return "启动失败：可重试当前步骤或结束会话"
@@ -32,6 +32,21 @@ def next_hint(
 
     if state == SessionState.DEGRADED:
         return "系统降级：请检查健康状态后结束会话"
+
+    if mode == UiMode.dagger:
+        if hitl_mode in (None, "IDLE"):
+            return "会话就绪：点击「开始推理」进入 AUTONOMOUS"
+        if hitl_mode == "AUTONOMOUS":
+            return "策略运行中；需要干预时点「接管同步」"
+        if hitl_mode == "HANDOVER_SYNC":
+            if teleop_state == "SYNCED":
+                return "同步完成，确认姿态后点击「进入遥操」"
+            return "接管同步中：小臂正在跟大臂，请等待 SYNCED"
+        if hitl_mode == "HUMAN":
+            return "人工遥操中；完成后点「交还策略」回到 AUTONOMOUS"
+        if hitl_mode == "FAULT":
+            return "同步故障：可交还策略或结束会话后重试"
+        return "等待控制模式更新"
 
     if mode == UiMode.teleop_record:
         if teleop_state in (None, "IDLE"):

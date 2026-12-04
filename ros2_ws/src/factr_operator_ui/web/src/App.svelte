@@ -3,6 +3,7 @@
   import TopBar from './components/TopBar.svelte';
   import StepRail from './components/StepRail.svelte';
   import TeleopPanel from './components/TeleopPanel.svelte';
+  import DaggerPanel from './components/DaggerPanel.svelte';
   import ArmStrip from './components/ArmStrip.svelte';
   import LogDrawer from './components/LogDrawer.svelte';
   import { connectStateStream } from './lib/ws.js';
@@ -92,9 +93,13 @@
         <div class="mode-panel">
           <TeleopPanel snapshot={displaySnapshot} on:error={handlePanelError} />
         </div>
+      {:else if mode === 'dagger'}
+        <div class="mode-panel">
+          <DaggerPanel snapshot={displaySnapshot} on:error={handlePanelError} />
+        </div>
       {:else if isIdle}
         <div class="mode-panel idle-panel">
-          <p>确认机台后点击「启动会话」（Thor bringup + 本机 factr_wbc）。</p>
+          <p>选择 THOR/ORIN 与模式后点击「启动会话」。</p>
         </div>
       {:else}
         <div class="mode-panel">
