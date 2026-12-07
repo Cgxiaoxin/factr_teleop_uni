@@ -94,7 +94,7 @@ def _setup(context):
     # Isolate PC DDS from Thor: domain split is the reliable barrier.
     # ROS_LOCALHOST_ONLY + FastDDS whitelist alone still leaked Thor on this LAN
     # (custom UDP profile / discovery quirks), so CLI on domain 0 saw Thor while
-    # nodes were hard to inspect. Default pc_ros_domain_id=42 ≠ Thor's 0.
+    # nodes were hard to inspect. Default pc_ros_domain_id=20 ≠ Thor's 0.
     localhost_only = arg("ros_localhost_only") == "true"
     pc_domain = arg("pc_ros_domain_id").strip()
     if localhost_only:
@@ -215,7 +215,7 @@ def generate_launch_description():
             ),
             DeclareLaunchArgument(
                 "pc_ros_domain_id",
-                default_value="42",
+                default_value="20",
                 description=(
                     "ROS_DOMAIN_ID for PC leaders+zmq_client when "
                     "ros_localhost_only:=true. Must differ from Thor (usually 0). "
