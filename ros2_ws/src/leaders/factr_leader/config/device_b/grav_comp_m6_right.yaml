@@ -7,13 +7,14 @@ dynamixel:
   joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
   joint_signs: [1, -1, 1, -1, 1, -1, -1, -1]
 controller:
-  frequency: 250
+  frequency: 125
   joint_gravity_comp:
     enable: true
     dynamics:
       leader_urdf_package: factr_leader_description
       leader_urdf: urdf/m6right_isomorphism.urdf
     mode: position_only
+    # 可选的低重力补偿参数：[0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.5]
     gain: [0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0]
   static_friction_comp:
     enable: true

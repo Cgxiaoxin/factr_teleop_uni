@@ -14,7 +14,8 @@ controller:
       leader_urdf_package: factr_leader_description
       leader_urdf: urdf/m6right_isomorphism.urdf
     mode: position_only
-    gain: [0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.5]
+    # 可选的低重力补偿参数：[0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.5]
+    gain: [0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0]
   static_friction_comp:
     enable: true
     enable_speed: 0.05
