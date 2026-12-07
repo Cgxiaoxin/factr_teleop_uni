@@ -27,6 +27,8 @@
       teleopState: snapshot?.teleop?.state,
       alignStatus: snapshot?.align?.status,
       hitlMode: snapshot?.hitl?.mode,
+      armPhase: snapshot?.arm?.phase,
+      homed: !!snapshot?.arm?.homed,
       recording: snapshot?.recording?.active,
       health: healthMap,
     };

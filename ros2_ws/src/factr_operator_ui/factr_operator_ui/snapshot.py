@@ -63,6 +63,7 @@ class SnapshotBuilder:
             "session": session,
             "teleop": {"state": teleop_state},
             "align": {"status": align_status},
+            "arm": mailbox.get("arm_status"),
             "hitl": {"mode": hitl_mode, "source": hitl_source},
             "recording": {"active": bool(mailbox.get("recording_active"))},
             "arms": {

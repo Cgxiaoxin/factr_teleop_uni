@@ -4,6 +4,7 @@ export const TELEOP_STEPS = [
   { id: 'precheck', label: '预检' },
   { id: 'thor_bringup', label: '运控基座', logId: 'thor_bringup' },
   { id: 'teleop', label: '本机 Teleop', logId: 'teleop' },
+  { id: 'prepare', label: '拖拽 / 回 Home', optional: true },
   { id: 'sync', label: '小臂同步' },
   { id: 'teleop_run', label: '遥操' },
 ];
@@ -33,6 +34,8 @@ export function stepStatus(step, ctx) {
     teleopState,
     hitlMode,
     health,
+    armPhase,
+    homed,
   } = ctx;
 
   if (sessionState === 'IDLE') return 'pending';
@@ -77,6 +80,13 @@ export function stepStatus(step, ctx) {
   }
 
   if (!['READY', 'RUNNING', 'DEGRADED'].includes(sessionState)) {
+    return 'pending';
+  }
+
+  if (step.id === 'prepare') {
+    if (['drag', 'switching', 'homing'].includes(armPhase)) return 'active';
+    if (homed) return 'done';
+    if (['TELEOP_SYNCING', 'SYNCED', 'TELEOP'].includes(teleopState)) return 'skipped';
     return 'pending';
   }
 

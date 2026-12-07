@@ -278,6 +278,7 @@ def create_app(
                 align_status=mailbox.get("align_status"),
                 leader_arms=mailbox.get("leader_arms"),
                 leader_arm_gate_enabled=bool(features.get("leader_arm_gate", True)),
+                arm_status=mailbox.get("arm_status"),
             )
             if not allowed:
                 logger.warning("command rejected op=%s reason=%s", op, reason)

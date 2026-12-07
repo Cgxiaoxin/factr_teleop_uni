@@ -21,8 +21,8 @@ export SIDE
 if [[ -n "${TELEOP_REMOTE_SUDO_PASSWORD:-}" ]]; then
   export TELEOP_REMOTE_SUDO_PASSWORD
 fi
-# PC leaders use isolated Domain 42 (match factr_leader_zmq default).
-export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-42}"
+# PC leaders use isolated Domain 20 (match factr_leader_zmq default).
+export ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-20}"
 
 echo "== local dagger leaders SIDE=${SIDE} thor_zmq=${THOR_ZMQ} DOMAIN=${ROS_DOMAIN_ID} =="
 exec ros2 launch teleop_bringup factr_leader_zmq.launch.py \

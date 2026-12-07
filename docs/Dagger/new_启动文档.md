@@ -174,7 +174,7 @@ export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 若 clock-sync 需要
 # 现场默认只测右臂（左臂不动 / 不接管左）：SIDE=right
 # 双臂再: export SIDE=dual
 export SIDE=right
-# 不必设 ROS_DOMAIN_ID 去对齐 Thor（遥操走 ZMQ；PC launch 自用 Domain 42）
+# 不必设 ROS_DOMAIN_ID 去对齐 Thor（遥操走 ZMQ；PC launch 自用 Domain 20）
 
 ros2 launch teleop_bringup factr_leader_zmq.launch.py \
   leader_device:=device_a \
@@ -186,13 +186,13 @@ ros2 launch teleop_bringup factr_leader_zmq.launch.py \
 
 **不要**再起 PC 上的 `factr_wbc.launch.py` + `hitl_dagger.launch.py`（旧跨机 DDS 路径，仅作回退）。
 
-验收隔离（**必须与 launch 同一 Domain**，默认 42）：
+验收隔离（**必须与 launch 同一 Domain**，默认 20）：
 
 ```bash
 tr '\0' '\n' < /proc/$(pgrep -n -f teleop_zmq_client)/environ | grep -E 'DOMAIN|LOCALHOST|FASTRTPS'
-# 期望 ROS_DOMAIN_ID=42、LOCALHOST=1、fastrtps_teleop_localhost.xml
+# 期望 ROS_DOMAIN_ID=20、LOCALHOST=1、fastrtps_teleop_localhost.xml
 
-export ROS_DOMAIN_ID=42
+export ROS_DOMAIN_ID=20
 export ROS_LOCALHOST_ONLY=1
 export FASTRTPS_DEFAULT_PROFILES_FILE=$(ros2 pkg prefix teleop_bringup)/share/teleop_bringup/config/fastrtps_teleop_localhost.xml
 ros2 node list
@@ -270,7 +270,7 @@ ros2 topic pub --once /skye/intervention_cmd std_msgs/msg/String '{data: return}
 ros2 topic echo /skye/control_mode --once    # takeover 后 HANDOVER_SYNC
 ros2 topic echo /teleop/state --once         # 应出现 PC leader 状态串
 
-# PC Domain 42（takeover 后数秒内）
+# PC Domain 20（takeover 后数秒内）
 # factr_leader_right 日志：TELEOP_SYNCING / SYNCED，不应长期 IDLE
 ros2 topic hz /pc_follower/right/joint_states
 ```
@@ -284,7 +284,7 @@ ros2 topic hz /pc_follower/right/joint_states
 | 日志刷屏 `drop stale state` | PC↔Thor 时钟差；确认 gateway 启动 clock-sync；双机已编/重启 `teleop_zmq_gateway` |
 | Thor `sync_start_timeout` / PC 仍 `IDLE` | WBC 模式切换后 `/follower` 是否恢复；`w` 后再 `q`；查 `sync_start_*` 参数 |
 | PC 一直 `IDLE`、无 `/mode/switch_sync` | 是否第二个 ZMQ client 占用 `client_id`；仅保留一个 `factr_leader_zmq`；或仍在 sync_start_gate 等待 |
-| 「缺少新鲜的大臂关节状态」/抬臂中途停 | Domain 42 下查 `/pc_follower/right/joint_states`（pub=1）。勿在 Domain 0 用 Thor 的 `/follower/*` 判断 |
+| 「缺少新鲜的大臂关节状态」/抬臂中途停 | Domain 20 下查 `/pc_follower/right/joint_states`（pub=1）。勿在 Domain 0 用 Thor 的 `/follower/*` 判断 |
 | `Unknown topic /pc_follower/left/...` | 当前是 `side:=right`，没有 left；查 right 或改 `SIDE=dual` |
 | `zmq topic backpressure` | 同步进度帧过大或发送拥塞；确认双方 `teleop_zmq_gateway` 已更新（`TOPIC_MAX≥4096`） |
 

@@ -50,7 +50,7 @@ def expand(monkeypatch, **overrides):
             "remote_clock_host": "user@6.6.7.101",
             "remote_clock_max_skew": "0.15",
             "ros_localhost_only": "true",
-            "pc_ros_domain_id": "42",
+            "pc_ros_domain_id": "20",
         }
     )
     context.launch_configurations.update(overrides)
@@ -101,7 +101,7 @@ def test_leader_zmq_sets_ros_localhost_only(monkeypatch):
         name = perform_substitutions(_context, action.name)
         env[name] = perform_substitutions(_context, action.value)
     assert env.get("ROS_LOCALHOST_ONLY") == "1"
-    assert env.get("ROS_DOMAIN_ID") == "42"
+    assert env.get("ROS_DOMAIN_ID") == "20"
     assert env.get("FASTRTPS_DEFAULT_PROFILES_FILE", "").endswith(
         "fastrtps_teleop_localhost.xml"
     )
