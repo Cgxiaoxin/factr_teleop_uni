@@ -41,6 +41,8 @@ def _bare_bridge() -> RosBridge:
     bridge._script_runner = lambda *args, **kwargs: (True, "")
     bridge._dispatch_lock = threading.Lock()
     bridge._sync_progress = {"left": None, "right": None}
+    bridge._arm_status = None
+    bridge._setbool_clients = {}
     return bridge
 
 
@@ -332,3 +334,48 @@ def test_health_map_exposes_teleop_and_marvin_alias():
     assert "teleop" in health
     assert health["teleop"] is True
     assert health["marvin"] == health["teleop"]
+
+
+def test_dispatch_plan_drag_and_home():
+    from factr_operator_ui.ros_bridge import dispatch_plan
+
+    assert dispatch_plan("drag_start", UiMode.teleop_record) == (
+        "setbool", "/follower/drag", "true")
+    assert dispatch_plan("drag_stop", UiMode.teleop_record) == (
+        "setbool", "/follower/drag", "false")
+    assert dispatch_plan("go_home", UiMode.teleop_record) == (
+        "trigger", "/follower/go_home", "")
+
+
+def test_dispatch_drag_calls_setbool_with_value():
+    bridge = _bare_bridge()
+    bridge._ui_mode = UiMode.teleop_record
+    calls = []
+    bridge._call_setbool = lambda svc, val: calls.append((svc, val)) or (True, "")
+
+    assert bridge.dispatch("drag_start") == (True, "")
+    assert bridge.dispatch("drag_stop") == (True, "")
+    assert calls == [("/follower/drag", True), ("/follower/drag", False)]
+
+
+def test_dispatch_go_home_uses_trigger():
+    bridge = _bare_bridge()
+    bridge._ui_mode = UiMode.teleop_record
+    calls = []
+    bridge._call_trigger = lambda svc, op: calls.append((svc, op)) or (True, "")
+
+    assert bridge.dispatch("go_home") == (True, "")
+    assert calls == [("/follower/go_home", "go_home")]
+
+
+def test_arm_status_callback_parses_and_exposes_in_mailbox():
+    bridge = _bare_bridge()
+    bridge._arm_status_callback(
+        SimpleNamespace(data='{"phase": "homing", "progress": 0.4, "eta_s": 3.0}')
+    )
+    assert bridge._arm_status["phase"] == "homing"
+    bridge._arm_status_callback(SimpleNamespace(data="not json"))
+    bridge._arm_status_callback(SimpleNamespace(data='{"nophase": 1}'))
+    assert bridge._arm_status["phase"] == "homing"
+    bridge.clear_session_cache()
+    assert bridge._arm_status is None

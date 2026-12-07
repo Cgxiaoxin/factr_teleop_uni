@@ -17,15 +17,35 @@
 # 遥操（与 Thor/Orin DDS 同 Domain，常为 0）
 ./docs/script/start_operator_ui.sh
 
-# DAgger：PC leaders 在 Domain 42，建议 UI 同域以便看 /teleop/state
-ROS_DOMAIN_ID=42 ./docs/script/start_operator_ui.sh
+# DAgger：PC leaders 在 Domain 20，建议 UI 同域以便看 /teleop/state
+ROS_DOMAIN_ID=20 ./docs/script/start_operator_ui.sh
 ```
 
 浏览器：`http://127.0.0.1:8765`
 
 ## 遥操会话
 
-THOR/ORIN → 双臂遥操 → 启动会话 →（可选关臂）同步 → 开启遥操。
+THOR/ORIN → 双臂遥操 → 启动会话 →（可选：拖拽 / 回 Home）→（可选关臂）同步 → 开启遥操。
+
+不用拖拽和回 Home 时，流程与原来完全一致（两者是可选步骤，不点不影响任何行为）。
+
+### 拖拽 / 回 Home（从臂数采初始位姿）
+
+仅「双臂遥操」模式、会话 READY 后、遥操未开始（`teleop_state` 为空或 IDLE）时可用。
+
+- **拖拽 / 结束拖拽**（同一按钮）：从臂切 `drag`，把双臂拖到无碰撞位姿；再点结束，切回阻抗。
+- **回 Home**：确认后双臂以 **8%** 设备关节速度限位（5–10% 可配）走到 Home，夹爪张开，期间可点「取消」或急停。
+  若仍在拖拽中，会先自动结束拖拽。到位判据：全部关节误差 ≤ 0.025 rad 并持续 0.5 s；超时则保持当前位置并报错。
+- 完成后再「同步」，主臂会自动对齐到 Home 位姿。进入同步/遥操后两个按钮禁用，需先「停止遥操」。
+- 拖拽/回 Home 期间「同步」被禁用；bridge 在此期间屏蔽 leader 指令。
+
+**Home 位姿配置**：`ros2_ws/src/followers/wbc_robot_bridge/config/home_pose.yaml`
+（单位 deg，`left` / `right` 各 7 个，Joint1..7，Thor/Orin 共用，默认全 0）。
+每次点「回 Home」时重新读取，symlink-install 下改完无需重启；超出关节限位会被拒绝。
+速度/到位参数在 `config/wbc_robot_bridge.yaml` 的 `home_*`。
+
+bridge 接口：`/follower/drag`（SetBool）、`/follower/go_home`（Trigger）、`/follower/arm_status`（JSON 状态）。
+DAgger 模式暂不支持。
 
 - Thor bringup 会覆盖 `RS485_L=485B` / `RS485_R=485A` 与 body IP `6.6.7.191`
 - Orin bringup **不**覆盖 RS485（双侧 485A），body IP `6.6.7.190`

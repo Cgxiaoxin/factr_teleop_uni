@@ -20,12 +20,19 @@ ALLOWED_OPS: frozenset[str] = frozenset(
         "emergency_stop",
         "hold_current",
         "stop_motion",
+        "drag_start",
+        "drag_stop",
+        "go_home",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",
         "leader_right_on",
     }
 )
+
+_ARM_OPS = frozenset({"drag_start", "drag_stop", "go_home"})
+_TELEOP_ACTIVE = ("TELEOP_SYNCING", "SYNCED", "TELEOP")
+_ARM_BUSY_PHASES = ("switching", "homing")
 
 _LEADER_GATE_OPS = frozenset(
     {
@@ -43,6 +50,9 @@ _TELEOP_OPS = frozenset(
         "switch_stop",
         "align_start",
         "align_cancel",
+        "drag_start",
+        "drag_stop",
+        "go_home",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",
@@ -83,6 +93,7 @@ def command_allowed(
     align_status: str | None,
     leader_arms: dict[str, bool] | None = None,
     leader_arm_gate_enabled: bool = True,
+    arm_status: dict | None = None,
 ) -> tuple[bool, str]:
     if not validate_op(op):
         return False, "未知命令，已拒绝"
@@ -119,6 +130,19 @@ def command_allowed(
     elif op in _DAGGER_OPS:
         if mode != UiMode.dagger:
             return False, "当前为遥操数采模式，无法执行接管/交还"
+
+    arm_phase = (arm_status or {}).get("phase")
+
+    if op in _ARM_OPS:
+        if teleop_state in _TELEOP_ACTIVE:
+            return False, "请先停止遥操，再拖拽或回 Home"
+        if arm_phase in _ARM_BUSY_PHASES:
+            return False, "从臂正在切换或回 Home，请稍候"
+        if op == "drag_start" and arm_phase == "drag":
+            return False, "已在拖拽模式"
+        if op == "drag_stop" and arm_phase != "drag":
+            return False, "当前不在拖拽模式"
+        return True, ""
 
     if op == "start_policy":
         if mode != UiMode.dagger:
@@ -172,8 +196,10 @@ def command_allowed(
             arms.get("left_enabled", True) or arms.get("right_enabled", True)
         ):
             return False, "两侧小臂已关闭，无法同步"
-        if teleop_state in ("TELEOP_SYNCING", "SYNCED", "TELEOP"):
+        if teleop_state in _TELEOP_ACTIVE:
             return False, "遥操状态不允许再次同步"
+        if arm_phase in ("drag", *_ARM_BUSY_PHASES):
+            return False, "从臂拖拽/回 Home 中，请先结束拖拽并等待完成"
         return True, ""
 
     if op == "recorder_start" and state == SessionState.DEGRADED:

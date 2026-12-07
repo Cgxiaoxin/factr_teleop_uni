@@ -19,6 +19,9 @@ def test_allowed_ops_exact_set():
             "emergency_stop",
             "hold_current",
             "stop_motion",
+            "drag_start",
+            "drag_stop",
+            "go_home",
             "leader_left_off",
             "leader_left_on",
             "leader_right_off",
@@ -263,3 +266,72 @@ def test_leader_off_blocked_when_locked():
         leader_arm_gate_enabled=True,
     )
     assert not allowed
+
+
+def _ready_teleop():
+    s = SessionLogic()
+    s.begin_start("thor", UiMode.teleop_record)
+    s.precheck_ok()
+    s.mark_ready()
+    return s
+
+
+def _arm_ok(op, teleop_state=None, phase=None, session=None):
+    return command_allowed(
+        op=op,
+        session=session or _ready_teleop(),
+        teleop_state=teleop_state,
+        hitl_mode=None,
+        align_status=None,
+        arm_status={"phase": phase} if phase else None,
+    )
+
+
+def test_go_home_and_drag_allowed_before_sync():
+    for state in (None, "IDLE"):
+        assert _arm_ok("go_home", state)[0]
+        assert _arm_ok("drag_start", state)[0]
+    assert _arm_ok("go_home", None, "done")[0]
+    assert _arm_ok("go_home", None, "failed")[0]
+    assert _arm_ok("go_home", None, "drag")[0]  # auto-exits drag first
+
+
+def test_arm_ops_blocked_once_teleop_started():
+    for state in ("TELEOP_SYNCING", "SYNCED", "TELEOP"):
+        for op in ("go_home", "drag_start", "drag_stop"):
+            ok, reason = _arm_ok(op, state)
+            assert not ok and "停止遥操" in reason
+
+
+def test_arm_ops_blocked_while_busy():
+    for phase in ("switching", "homing"):
+        for op in ("go_home", "drag_start", "drag_stop"):
+            assert not _arm_ok(op, None, phase)[0]
+
+
+def test_drag_toggle_rules():
+    assert not _arm_ok("drag_start", None, "drag")[0]
+    assert _arm_ok("drag_stop", None, "drag")[0]
+    assert not _arm_ok("drag_stop", None, "idle")[0]
+    assert not _arm_ok("drag_stop", None, None)[0]
+
+
+def test_arm_ops_rejected_in_dagger_mode():
+    s = SessionLogic()
+    s.begin_start("thor", UiMode.dagger)
+    s.precheck_ok()
+    s.mark_ready()
+    assert not _arm_ok("go_home", None, session=s)[0]
+
+
+def test_arm_ops_need_ready_session():
+    ok, _ = _arm_ok("go_home", None, session=SessionLogic())
+    assert not ok
+
+
+def test_sync_blocked_during_drag_or_home():
+    for phase in ("drag", "switching", "homing"):
+        ok, reason = _arm_ok("switch_sync", None, phase)
+        assert not ok and "拖拽" in reason
+    assert _arm_ok("switch_sync", None, "done")[0]
+    assert _arm_ok("switch_sync", None, "idle")[0]

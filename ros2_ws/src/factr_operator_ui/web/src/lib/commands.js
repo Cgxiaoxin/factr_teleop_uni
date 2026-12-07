@@ -1,11 +1,15 @@
 /** Mirror backend command_allowed for UI button disable states. */
 
 const OPERATIONAL_STATES = ['READY', 'RUNNING', 'DEGRADED'];
+const ARM_OPS = ['drag_start', 'drag_stop', 'go_home'];
 const TELEOP_OPS = [
   'switch_sync',
   'switch_teleop',
   'switch_stop',
+  ...ARM_OPS,
 ];
+const TELEOP_ACTIVE = ['TELEOP_SYNCING', 'SYNCED', 'TELEOP'];
+const ARM_BUSY_PHASES = ['switching', 'homing'];
 const DAGGER_OPS = ['start_policy', 'takeover', 'enter_teleop', 'return'];
 
 export function commandAllowed(op, snapshot) {
@@ -18,6 +22,7 @@ export function commandAllowed(op, snapshot) {
   const mode = session.mode;
   const teleopState = snapshot.teleop?.state;
   const hitlMode = snapshot.hitl?.mode;
+  const armPhase = snapshot.arm?.phase;
   if (op === 'emergency_stop') {
     return { allowed: true, reason: '' };
   }
@@ -58,6 +63,22 @@ export function commandAllowed(op, snapshot) {
   }
   if (DAGGER_OPS.includes(op) && mode !== 'dagger') {
     return { allowed: false, reason: '当前为遥操模式，无法执行 DAgger 命令' };
+  }
+
+  if (ARM_OPS.includes(op)) {
+    if (TELEOP_ACTIVE.includes(teleopState)) {
+      return { allowed: false, reason: '请先停止遥操，再拖拽或回 Home' };
+    }
+    if (ARM_BUSY_PHASES.includes(armPhase)) {
+      return { allowed: false, reason: '从臂正在切换或回 Home，请稍候' };
+    }
+    if (op === 'drag_start' && armPhase === 'drag') {
+      return { allowed: false, reason: '已在拖拽模式' };
+    }
+    if (op === 'drag_stop' && armPhase !== 'drag') {
+      return { allowed: false, reason: '当前不在拖拽模式' };
+    }
+    return { allowed: true, reason: '' };
   }
 
   if (op === 'start_policy') {
@@ -107,8 +128,11 @@ export function commandAllowed(op, snapshot) {
         return { allowed: false, reason: '两侧小臂已关闭，无法同步' };
       }
     }
-    if (['TELEOP_SYNCING', 'SYNCED', 'TELEOP'].includes(teleopState)) {
+    if (TELEOP_ACTIVE.includes(teleopState)) {
       return { allowed: false, reason: '遥操状态不允许再次同步' };
+    }
+    if (armPhase === 'drag' || ARM_BUSY_PHASES.includes(armPhase)) {
+      return { allowed: false, reason: '从臂拖拽/回 Home 中，请先结束拖拽并等待完成' };
     }
     return { allowed: true, reason: '' };
   }

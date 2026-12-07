@@ -36,12 +36,17 @@ _STRING_OPS: dict[str, tuple[str, str]] = {
     "return": ("/skye/intervention_cmd", "return"),
 }
 
-# Dagger intervention lives on remote DOMAIN 0; PC leaders are Domain 42 / ZMQ.
+# Dagger intervention lives on remote DOMAIN 0; PC leaders are Domain 20 / ZMQ.
 _DAGGER_REMOTE_OPS = frozenset(
     {"start_policy", "takeover", "enter_teleop", "return"}
 )
 
+# SetBool ops on the bridge: drag_start -> data=true, drag_stop -> data=false.
+_DRAG_OPS: dict[str, bool] = {"drag_start": True, "drag_stop": False}
+_DRAG_SERVICE = "/follower/drag"
+
 _TRIGGER_OPS: dict[str, str] = {
+    "go_home": "/follower/go_home",
     "emergency_stop": "/follower/emergency_stop",
     "hold_current": "/follower/hold_current",
     "stop_motion": "/follower/stop_motion",
@@ -76,13 +81,15 @@ def dispatch_plan(
     *,
     align_payload: str | None = None,
 ) -> tuple[str, str, str] | None:
-    """Pure dispatch mapping: (kind, target, payload). kind is string|trigger|leader_gate."""
+    """Pure dispatch mapping: (kind, target, payload). kind is string|trigger|setbool|leader_gate."""
     if op == "align_start":
         return ("string", "/mode/align_follower", align_payload or "align_follower")
     if op in _LEADER_GATE_OPS:
         side, topic, action = _LEADER_GATE_OPS[op]
         # target carries "side|topic" so dispatch can update bookkeeping + publish.
         return ("leader_gate", f"{side}|{topic}", action)
+    if op in _DRAG_OPS:
+        return ("setbool", _DRAG_SERVICE, "true" if _DRAG_OPS[op] else "false")
     if op in _STRING_OPS:
         topic, payload = _STRING_OPS[op]
         return ("string", topic, payload)
@@ -150,6 +157,11 @@ class RosBridge:
         from sensor_msgs.msg import JointState
         from std_msgs.msg import String
 
+        try:  # HITL DAgger msg; absent when hitl_dagger is not built/sourced
+            from hitl_dagger.msg import ControlMode
+        except ImportError:
+            ControlMode = None
+
         self._node = node
         self._ui_mode: UiMode | None = None
         self._robot_profile: str | None = None
@@ -184,6 +196,8 @@ class RosBridge:
         self._robot_state: list[int] | None = None
         self._recording_active = False
         self._sync_progress: dict[str, Any] = {"left": None, "right": None}
+        self._arm_status: dict[str, Any] | None = None
+        self._setbool_clients: dict[str, Any] = {}
 
         state_qos = QoSProfile(
             history=HistoryPolicy.KEEP_LAST,
@@ -233,6 +247,13 @@ class RosBridge:
         )
         node.create_subscription(
             String,
+            "/follower/arm_status",
+            self._arm_status_callback,
+            teleop_qos,
+            callback_group=self._cb_group,
+        )
+        node.create_subscription(
+            String,
             "/align/status",
             self._align_status_callback,
             teleop_qos,
@@ -277,6 +298,7 @@ class RosBridge:
         self._control_mode_stamp = None
         self._recording_active = False
         self._sync_progress = {"left": None, "right": None}
+        self._arm_status = None
 
     def recording_active(self) -> bool:
         return self._recording_active
@@ -311,6 +333,7 @@ class RosBridge:
             "health": self._health_map(),
             "recording_active": self._recording_active,
             "leader_arms": self._leader_gate.snapshot(),
+            "arm_status": dict(self._arm_status) if self._arm_status else None,
             "sync_progress_left": self._sync_progress.get("left"),
             "sync_progress_right": self._sync_progress.get("right"),
         }
@@ -362,6 +385,8 @@ class RosBridge:
                 ):
                     return self._remote_intervention_pub(payload)
                 return self._publish_string(target, payload)
+            if kind == "setbool":
+                return self._call_setbool(target, payload == "true")
             if kind == "trigger":
                 if self._ui_mode == UiMode.dagger and op == "emergency_stop":
                     return self._remote_trigger("/follower/emergency_stop")
@@ -450,6 +475,14 @@ class RosBridge:
         self._align_status = msg.data
         self._align_stamp = time.monotonic()
 
+    def _arm_status_callback(self, msg: Any) -> None:
+        try:
+            payload = json.loads(msg.data)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            return
+        if isinstance(payload, dict) and isinstance(payload.get("phase"), str):
+            self._arm_status = payload
+
     def _sync_progress_callback(self, msg: Any) -> None:
         self._ingest_sync_progress(msg.data)
 
@@ -513,6 +546,28 @@ class RosBridge:
                 Trigger, service, callback_group=self._cb_group
             )
         return self._trigger_clients[service]
+
+    def _call_setbool(self, service: str, value: bool) -> tuple[bool, str]:
+        from std_srvs.srv import SetBool
+
+        if service not in self._setbool_clients:
+            self._setbool_clients[service] = self._node.create_client(
+                SetBool, service, callback_group=self._cb_group
+            )
+        client = self._setbool_clients[service]
+        if not client.service_is_ready():
+            if not client.wait_for_service(timeout_sec=0.5):
+                return False, f"服务不可用：{service}"
+        future = client.call_async(SetBool.Request(data=value))
+        if not self._await_future(future, TRIGGER_TIMEOUT_S):
+            future.cancel()
+            return False, f"服务调用超时：{service}"
+        result = future.result()
+        if result is None:
+            return False, f"服务调用失败：{service}"
+        if not result.success:
+            return False, result.message or "服务返回失败"
+        return True, result.message or ""
 
     def _publish_string(self, topic: str, data: str) -> tuple[bool, str]:
         from std_msgs.msg import String

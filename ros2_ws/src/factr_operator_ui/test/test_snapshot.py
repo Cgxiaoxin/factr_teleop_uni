@@ -242,3 +242,29 @@ def test_robot_state_cached_in_mailbox():
 
     bridge._robot_state_callback(FakeMsg())
     assert bridge.mailbox()["robot_state"] == [1, 2]
+
+
+def test_snapshot_exposes_arm_status():
+    from factr_operator_ui.snapshot import SnapshotBuilder
+    from factr_operator_ui.session_state import SessionLogic, UiMode
+
+    logic = SessionLogic()
+    logic.begin_start("thor", UiMode.teleop_record)
+    logic.precheck_ok()
+    logic.mark_ready()
+
+    class FakeSup:
+        def snapshot_fields(self):
+            return {"state": "READY", "profile": "thor", "mode": "teleop_record", "step": None}
+
+    FakeSup.logic = logic
+
+    class Bridge(FakeBridge):
+        def mailbox(self):
+            box = super().mailbox()
+            box["arm_status"] = {"phase": "drag", "progress": 0.0}
+            return box
+
+    snap = SnapshotBuilder().build(FakeSup(), Bridge(), pending_op=None)
+    assert snap["arm"]["phase"] == "drag"
+    assert SnapshotBuilder().build(FakeSup(), FakeBridge(), pending_op=None)["arm"] is None
