@@ -20,6 +20,8 @@ from std_msgs.msg import String
 from std_srvs.srv import Trigger
 
 from hitl_dagger.chunk_player import ChunkPlayer
+from hitl_dagger.handback_gate import FOLLOWER_JOINT_NAMES, evaluate_handback
+from hitl_dagger.policy_abs import apply_joint_mapping
 from hitl_dagger.chunk_continuity import (
     chunk_is_fresh,
     max_step0_jump_rad,
@@ -199,6 +201,11 @@ class ControlArbiterNode(Node):
         self._hold_ack_pending = False
         self._enter_teleop_after_hold = False
         self._sync_hints_logged = False
+        self._policy_intention_names: Optional[list[str]] = None
+        self._policy_intention_pos: Optional[list[float]] = None
+        self._teleop_left: Optional[list[float]] = None
+        self._teleop_right: Optional[list[float]] = None
+        self._teleop_gripper_right: Optional[float] = None
 
         cmd_qos = QoSProfile(
             history=HistoryPolicy.KEEP_LAST, depth=1,
@@ -237,27 +244,34 @@ class ControlArbiterNode(Node):
         }
         self._mode_pub = self.create_publisher(
             ControlMode, "/skye/control_mode", mode_qos)
+        self._handback_status_pub = self.create_publisher(
+            String, "/skye/handback_status", state_qos)
         self._hold_client = self.create_client(Trigger, hold_service)
 
         self.create_subscription(
             PolicyActionChunk, "/skye/policy_action", self._policy_callback,
             cmd_qos)
         self.create_subscription(
+            JointState, "/skye/policy_intention", self._policy_intention_callback,
+            cmd_qos)
+        self.create_subscription(
             JointState, "/skye/teleop_action_left",
-            lambda msg: self._teleop_joint_callback(msg, self._left_rel_pub),
+            lambda msg: self._teleop_joint_callback(
+                msg, self._left_rel_pub, side="left"),
             cmd_qos)
         self.create_subscription(
             JointState, "/skye/teleop_action_right",
-            lambda msg: self._teleop_joint_callback(msg, self._right_rel_pub),
+            lambda msg: self._teleop_joint_callback(
+                msg, self._right_rel_pub, side="right"),
             cmd_qos)
         self.create_subscription(
             JointState, "/skye/teleop_gripper_left",
             lambda msg: self._teleop_gripper_callback(
-                msg, self._left_gripper_pub), cmd_qos)
+                msg, self._left_gripper_pub, side="left"), cmd_qos)
         self.create_subscription(
             JointState, "/skye/teleop_gripper_right",
             lambda msg: self._teleop_gripper_callback(
-                msg, self._right_gripper_pub), cmd_qos)
+                msg, self._right_gripper_pub, side="right"), cmd_qos)
         self.create_subscription(
             String, "/skye/intervention_cmd", self._intervention_callback, 10)
         self.create_subscription(
@@ -502,6 +516,9 @@ class ControlArbiterNode(Node):
         }
         self._feedback_received_at = time.monotonic()
         self._sync_start_gate.note_feedback(self._feedback_received_at)
+        if self._logic.mode() in (
+                ControlModeState.HUMAN, ControlModeState.HANDOVER_SYNC):
+            self._publish_handback_status()
         if (self._logic.mode() == ControlModeState.AUTONOMOUS
                 and self._return_time is not None):
             self._hold_target = self._feedback_target()
@@ -715,13 +732,101 @@ class ControlArbiterNode(Node):
             policy_gripper_value(
                 sampled["right_gripper"], self._invert_gripper))
 
-    def _teleop_joint_callback(self, msg: JointState, publisher) -> None:
-        if self._logic.mode() == ControlModeState.HUMAN:
-            publisher.publish(msg)
+    def _policy_intention_callback(self, msg: JointState) -> None:
+        if not msg.name or len(msg.name) != len(msg.position):
+            return
+        self._policy_intention_names = [str(n) for n in msg.name]
+        self._policy_intention_pos = [float(p) for p in msg.position]
+        self._publish_handback_status()
 
-    def _teleop_gripper_callback(self, msg: JointState, publisher) -> None:
+    def _teleop_joint_callback(
+            self, msg: JointState, publisher, *, side: str) -> None:
+        if len(msg.position) >= JOINTS_PER_ARM:
+            leader = [float(v) for v in msg.position[:JOINTS_PER_ARM]]
+            if side == "left":
+                self._teleop_left = leader
+            else:
+                self._teleop_right = leader
         if self._logic.mode() == ControlModeState.HUMAN:
             publisher.publish(msg)
+            self._publish_handback_status()
+
+    def _teleop_gripper_callback(
+            self, msg: JointState, publisher, *, side: str) -> None:
+        if side == "right" and msg.position:
+            self._teleop_gripper_right = float(msg.position[0])
+        if self._logic.mode() == ControlModeState.HUMAN:
+            publisher.publish(msg)
+            if side == "right":
+                self._publish_handback_status()
+
+    def _follower_feedback_snapshot(
+            self) -> tuple[Optional[list[str]], Optional[list[float]]]:
+        if self._joint_feedback is None:
+            return None, None
+        pos = (
+            list(self._joint_feedback["left"])
+            + list(self._joint_feedback["right"]))
+        return list(FOLLOWER_JOINT_NAMES), pos
+
+    def _follower_cmd_snapshot(
+            self) -> tuple[Optional[list[str]], Optional[list[float]]]:
+        mode = self._logic.mode()
+        if mode not in (
+                ControlModeState.HUMAN, ControlModeState.HANDOVER_SYNC):
+            return None, None
+
+        if mode == ControlModeState.HUMAN and (
+                self._teleop_left is not None
+                and self._teleop_right is not None):
+            left_f = apply_joint_mapping(
+                self._teleop_left, self._left_signs, self._left_order,
+                self._left_offsets)
+            right_f = apply_joint_mapping(
+                self._teleop_right, self._right_signs, self._right_order,
+                self._right_offsets)
+        elif self._joint_feedback is not None:
+            left_f = list(self._joint_feedback["left"])
+            right_f = list(self._joint_feedback["right"])
+        else:
+            return None, None
+
+        names = list(FOLLOWER_JOINT_NAMES)
+        positions = list(left_f) + list(right_f)
+        intention = self._policy_intention_names or []
+        if "gripper_R" in intention:
+            names.append("gripper_R")
+            grip = self._teleop_gripper_right
+            if grip is None and self._last_target is not None:
+                grip = self._last_target.get("right_gripper")
+            if grip is not None:
+                positions.append(float(grip))
+            else:
+                return names[:-1], positions
+        return names, positions
+
+    def _publish_handback_status(self) -> None:
+        if self._logic.mode() not in (
+                ControlModeState.HUMAN, ControlModeState.HANDOVER_SYNC):
+            return
+        cmd_names, cmd_pos = self._follower_cmd_snapshot()
+        fb_names, fb_pos = self._follower_feedback_snapshot()
+        if cmd_names is None:
+            status = evaluate_handback(
+                None, None,
+                self._policy_intention_names,
+                self._policy_intention_pos,
+            )
+        else:
+            status = evaluate_handback(
+                cmd_names, cmd_pos,
+                self._policy_intention_names,
+                self._policy_intention_pos,
+                follower_names=fb_names,
+                follower_pos=fb_pos,
+            )
+        self._handback_status_pub.publish(
+            String(data=json.dumps(status, separators=(",", ":"))))
 
     def _forward_policy_chunk(
             self, src: PolicyActionChunk, t0: float,
@@ -777,6 +882,7 @@ class ControlArbiterNode(Node):
         mode.source = self._logic.active_source()
         mode.policy_version = self._policy_version
         self._mode_pub.publish(mode)
+        self._publish_handback_status()
         self._sync_wbc_control_mode()
 
     def _ensure_wbc_switch_client(self) -> None:
