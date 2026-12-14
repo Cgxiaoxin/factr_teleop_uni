@@ -244,6 +244,38 @@ def test_robot_state_cached_in_mailbox():
     assert bridge.mailbox()["robot_state"] == [1, 2]
 
 
+def test_snapshot_exposes_handback():
+    from factr_operator_ui.snapshot import SnapshotBuilder
+    from factr_operator_ui.session_state import SessionLogic, UiMode
+
+    logic = SessionLogic()
+    logic.begin_start("thor", UiMode.dagger)
+    logic.precheck_ok()
+    logic.mark_ready()
+
+    class FakeSup:
+        def snapshot_fields(self):
+            return {"state": "READY", "profile": "thor", "mode": "dagger", "step": None}
+
+    FakeSup.logic = logic
+
+    class Bridge(FakeBridge):
+        def mailbox(self):
+            box = super().mailbox()
+            box["handback"] = {
+                "ready": False,
+                "threshold_rad": 0.17,
+                "max_abs_err": 0.2,
+                "tracking_ok": True,
+                "reason": "",
+                "joints": [{"name": "J1", "err_rad": 0.2, "over": True}],
+            }
+            return box
+
+    snap = SnapshotBuilder().build(FakeSup(), Bridge(), pending_op=None)
+    assert snap["handback"]["joints"][0]["over"] is True
+
+
 def test_snapshot_exposes_arm_status():
     from factr_operator_ui.snapshot import SnapshotBuilder
     from factr_operator_ui.session_state import SessionLogic, UiMode

@@ -29,6 +29,20 @@
   $: gateReturn = commandAllowed('return', snapshot);
   $: pendingOp = snapshot?.pending_op;
   $: commandBusy = !!busyOp || !!pendingOp;
+  $: handback = snapshot?.handback;
+  $: showHandback =
+    !!handback && (hitlMode === 'HUMAN' || hitlMode === 'HANDOVER_SYNC');
+  $: handbackOk = !!handback?.ready && !!handback?.tracking_ok;
+  $: overJoints = (handback?.joints ?? []).filter((j) => j.over);
+
+  const RAD_TO_DEG = 180 / Math.PI;
+
+  function formatJointErr(errRad) {
+    const sign = errRad >= 0 ? '+' : '';
+    const deg = errRad * RAD_TO_DEG;
+    const degSign = deg >= 0 ? '+' : '';
+    return `${sign}${errRad.toFixed(3)}rad (${degSign}${deg.toFixed(1)}°)`;
+  }
 
   async function run(op) {
     const gate = commandAllowed(op, snapshot);
@@ -81,15 +95,36 @@
   >
     进入遥操
   </button>
-  <button
-    type="button"
-    class="btn btn-amber action-btn action-btn-large"
-    disabled={!gateReturn.allowed || commandBusy}
-    title={gateReturn.reason || '交还 → AUTONOMOUS'}
-    on:click={() => run('return')}
-  >
-    交还策略
-  </button>
+  <div class="return-block">
+    {#if showHandback}
+      <p
+        class="handback-status mono"
+        class:handback-ok={handbackOk}
+        class:handback-warn={!handbackOk}
+      >
+        {handbackOk ? '可交还' : '偏差偏大'}
+      </p>
+      {#if !handbackOk && overJoints.length}
+        <ul class="handback-joints mono">
+          {#each overJoints as joint (joint.name)}
+            <li>{joint.name}: {formatJointErr(joint.err_rad)}</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if !handbackOk && !handback.tracking_ok}
+        <p class="handback-note mono">从臂跟踪偏差过大</p>
+      {/if}
+    {/if}
+    <button
+      type="button"
+      class="btn btn-amber action-btn action-btn-large return-btn"
+      disabled={!gateReturn.allowed || commandBusy}
+      title={gateReturn.reason || '交还 → AUTONOMOUS'}
+      on:click={() => run('return')}
+    >
+      交还策略
+    </button>
+  </div>
 </div>
 <SyncCoach coach={snapshot?.sync_coach} enterLabel="进入遥操" />
 
@@ -114,5 +149,33 @@
   }
   .action-btn-large {
     min-height: 2.75rem;
+  }
+  .return-block {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .return-btn {
+    width: 100%;
+  }
+  .handback-status {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .handback-ok { color: #3d9a5f; }
+  .handback-warn { color: #c48a2a; }
+  .handback-joints {
+    margin: 0;
+    padding-left: 1.1rem;
+    font-size: 0.8rem;
+    opacity: 0.9;
+  }
+  .handback-note {
+    margin: 0;
+    font-size: 0.8rem;
+    opacity: 0.85;
+    color: #c48a2a;
   }
 </style>

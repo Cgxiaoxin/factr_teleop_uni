@@ -42,6 +42,10 @@ def _bare_bridge() -> RosBridge:
     bridge._dispatch_lock = threading.Lock()
     bridge._sync_progress = {"left": None, "right": None}
     bridge._arm_status = None
+    bridge._handback = None
+    bridge._hitl_poll_at = 0.0
+    bridge._hitl_poll_lock = threading.Lock()
+    bridge._cfg = {}
     bridge._setbool_clients = {}
     return bridge
 
@@ -191,6 +195,7 @@ def test_clear_session_cache_resets_latched_state():
     assert bridge._hitl_source is None
     assert bridge._align_stamp is None
     assert bridge._control_mode_stamp is None
+    assert bridge._handback is None
     assert bridge._recording_active is False
 
 
@@ -366,6 +371,66 @@ def test_dispatch_go_home_uses_trigger():
 
     assert bridge.dispatch("go_home") == (True, "")
     assert calls == [("/follower/go_home", "go_home")]
+
+
+def test_ingest_handback_status_updates_mailbox():
+    import json
+
+    bridge = _bare_bridge()
+    payload = {
+        "ready": True,
+        "threshold_rad": 0.17,
+        "max_abs_err": 0.01,
+        "tracking_ok": True,
+        "reason": "",
+        "joints": [{"name": "Joint1_L", "err_rad": 0.01, "over": False}],
+    }
+    bridge._ingest_handback_status(json.dumps(payload))
+    assert bridge._handback is not None
+    assert bridge._handback["ready"] is True
+
+
+def test_maybe_poll_remote_hitl_parses_mode_and_handback(monkeypatch):
+    import json
+
+    bridge = _bare_bridge()
+    bridge._ui_mode = UiMode.dagger
+    bridge._hitl_poll_at = 0.0
+    payload = {
+        "ready": False,
+        "threshold_rad": 0.17,
+        "max_abs_err": 0.2,
+        "tracking_ok": False,
+        "reason": "",
+        "joints": [{"name": "Joint3_R", "err_rad": 0.2, "over": True}],
+    }
+    remote_out = f"HUMAN\n{RosBridge._HITL_POLL_HANDBACK_MARKER}\n{json.dumps(payload)}"
+
+    def fake_bash(cmd, **kwargs):
+        assert "/skye/handback_status" in cmd
+        return True, remote_out
+
+    bridge._remote_bash = fake_bash
+    bridge._maybe_poll_remote_hitl()
+
+    assert bridge._hitl_mode == "HUMAN"
+    assert bridge._hitl_source == "teleop"
+    assert bridge._handback is not None
+    assert bridge._handback["joints"][0]["name"] == "Joint3_R"
+
+
+def test_maybe_poll_remote_hitl_clears_handback_in_autonomous(monkeypatch):
+    bridge = _bare_bridge()
+    bridge._ui_mode = UiMode.dagger
+    bridge._hitl_poll_at = 0.0
+    bridge._handback = {"ready": True, "joints": []}
+    remote_out = f"AUTONOMOUS\n{RosBridge._HITL_POLL_HANDBACK_MARKER}\n"
+
+    bridge._remote_bash = lambda *args, **kwargs: (True, remote_out)
+    bridge._maybe_poll_remote_hitl()
+
+    assert bridge._hitl_mode == "AUTONOMOUS"
+    assert bridge._handback is None
 
 
 def test_arm_status_callback_parses_and_exposes_in_mailbox():

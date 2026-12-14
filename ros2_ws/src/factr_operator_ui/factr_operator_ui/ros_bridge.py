@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from factr_operator_ui.commands import validate_op
+from factr_operator_ui.handback_parse import parse_handback_json
 from factr_operator_ui.leader_arms import LeaderArmGate
 from factr_operator_ui.sync_progress_parse import parse_sync_progress_message
 from factr_operator_ui.session_state import UiMode
@@ -194,6 +195,7 @@ class RosBridge:
         self._align_status: str | None = None
         self._hitl_mode: str | None = None
         self._hitl_source: str | None = None
+        self._handback: dict[str, Any] | None = None
         self._left_joints: list[float] = []
         self._right_joints: list[float] = []
         self._left_gripper: float | None = None
@@ -299,6 +301,7 @@ class RosBridge:
         self._align_status = None
         self._hitl_mode = None
         self._hitl_source = None
+        self._handback = None
         self._align_stamp = None
         self._control_mode_stamp = None
         self._recording_active = False
@@ -341,6 +344,7 @@ class RosBridge:
             "arm_status": dict(self._arm_status) if self._arm_status else None,
             "sync_progress_left": self._sync_progress.get("left"),
             "sync_progress_right": self._sync_progress.get("right"),
+            "handback": dict(self._handback) if self._handback else None,
         }
 
     def health(self, key: str) -> bool:
@@ -490,6 +494,11 @@ class RosBridge:
 
     def _sync_progress_callback(self, msg: Any) -> None:
         self._ingest_sync_progress(msg.data)
+
+    def _ingest_handback_status(self, data: str) -> None:
+        parsed = parse_handback_json(data)
+        if parsed is not None:
+            self._handback = parsed
 
     def _ingest_sync_progress(self, data: str) -> None:
         try:
@@ -688,6 +697,22 @@ class RosBridge:
         )
         return self._remote_bash(remote, timeout_s=25.0)
 
+    _HITL_POLL_HANDBACK_MARKER = "__HANDBACK__"
+
+    def _apply_remote_hitl_mode(self, mode: str) -> None:
+        self._hitl_mode = mode
+        self._control_mode_stamp = time.monotonic()
+        if mode == "AUTONOMOUS":
+            self._hitl_source = "policy"
+        elif mode == "IDLE":
+            self._hitl_source = "idle"
+        elif mode == "HANDOVER_SYNC":
+            self._hitl_source = "hold"
+        elif mode == "HUMAN":
+            self._hitl_source = "teleop"
+        elif mode == "FAULT":
+            self._hitl_source = "fault"
+
     def _maybe_poll_remote_hitl(self) -> None:
         now = time.monotonic()
         if now - self._hitl_poll_at < 1.0:
@@ -696,28 +721,30 @@ class RosBridge:
             return
         try:
             self._hitl_poll_at = now
+            marker = self._HITL_POLL_HANDBACK_MARKER
             remote = (
                 "export ROS_DOMAIN_ID=0; "
                 "source /opt/ros/jazzy/setup.bash 2>/dev/null || "
                 "source /opt/ros/humble/setup.bash; "
                 "timeout 2 ros2 topic echo /skye/control_mode --once 2>/dev/null "
-                "| awk '/^mode:/{print $2; exit}'"
+                "| awk '/^mode:/{print $2; exit}'; "
+                f"echo {marker}; "
+                "timeout 2 ros2 topic echo /skye/handback_status --once 2>/dev/null "
+                "| sed -n 's/^data: //p' | head -1"
             )
-            ok, out = self._remote_bash(remote, timeout_s=12.0)
-            if ok and out:
-                mode = out.strip().strip("'\"")
-                if mode:
-                    self._hitl_mode = mode
-                    self._control_mode_stamp = time.monotonic()
-                    if mode == "AUTONOMOUS":
-                        self._hitl_source = "policy"
-                    elif mode == "IDLE":
-                        self._hitl_source = "idle"
-                    elif mode == "HANDOVER_SYNC":
-                        self._hitl_source = "hold"
-                    elif mode == "HUMAN":
-                        self._hitl_source = "teleop"
-                    elif mode == "FAULT":
-                        self._hitl_source = "fault"
+            ok, out = self._remote_bash(remote, timeout_s=18.0)
+            if not ok or not out:
+                return
+            mode_part, _, handback_part = out.partition(f"{marker}\n")
+            mode = mode_part.strip().strip("'\"").splitlines()[0].strip() if mode_part.strip() else ""
+            if mode:
+                self._apply_remote_hitl_mode(mode)
+            poll_handback = self._hitl_mode in (None, "HUMAN", "HANDOVER_SYNC")
+            if poll_handback:
+                hb_line = handback_part.strip().splitlines()[0] if handback_part.strip() else ""
+                if hb_line:
+                    self._ingest_handback_status(hb_line)
+            elif self._hitl_mode not in ("HUMAN", "HANDOVER_SYNC"):
+                self._handback = None
         finally:
             self._hitl_poll_lock.release()

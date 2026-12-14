@@ -65,6 +65,7 @@ class SnapshotBuilder:
             "align": {"status": align_status},
             "arm": mailbox.get("arm_status"),
             "hitl": {"mode": hitl_mode, "source": hitl_source},
+            "handback": mailbox.get("handback"),
             "recording": {"active": bool(mailbox.get("recording_active"))},
             "arms": {
                 "left": list(mailbox.get("left_joints") or []),
