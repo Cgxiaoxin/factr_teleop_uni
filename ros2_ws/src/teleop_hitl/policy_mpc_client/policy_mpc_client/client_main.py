@@ -33,6 +33,7 @@ from policy_mpc_client.client_loop import (
     observation_request_allowed,
     parse_reply_meta,
     project_arm_jump,
+    publish_policy_intention_from_chunk,
     take_reply,
 )
 from policy_mpc_client.mode_gate import ModeGate
@@ -217,6 +218,12 @@ class _Publisher:
             return
         self.robot.hold(timeout)
 
+    def publish_policy_intention(self, names, positions) -> None:
+        if self.dry_run:
+            LOGGER.info("dry-run policy_intention %s", list(zip(names, positions)))
+            return
+        self.robot.publish_policy_intention(names, positions)
+
 
 def read_robot_state(robot: WbcAdapter) -> np.ndarray:
     rt = robot.get_rt_dict()
@@ -260,7 +267,7 @@ def run_loop(args: argparse.Namespace, robot: WbcAdapter, cameras: RosCameraBrid
     period = 1.0 / args.action_hz
     LOGGER.info(
         "Policy MPC client ready endpoint=%s rtc=%d/%d action_hz=%.1f; "
-        "publishing only while /skye/control_mode is AUTONOMOUS",
+        "infer in AUTONOMOUS|HANDOVER_SYNC|HUMAN; trajectory only in AUTONOMOUS",
         args.server,
         args.rtc_max_prefix,
         args.rtc_action_horizon,
@@ -339,6 +346,7 @@ def run_loop(args: argparse.Namespace, robot: WbcAdapter, cameras: RosCameraBrid
                     arm_unit=args.policy_arm_unit,
                     gripper_unit=args.action_gripper_unit,
                 )
+                publish_policy_intention_from_chunk(publisher, policy_chunk)
                 accepted, stale, status = accept_chunk(
                     gate,
                     actions,
@@ -348,9 +356,11 @@ def run_loop(args: argparse.Namespace, robot: WbcAdapter, cameras: RosCameraBrid
                 )
                 if status == "dropped":
                     LOGGER.info(
-                        "Dropped chunk obs=%s because apply is gated off",
+                        "Infer-only chunk obs=%s (intention published; trajectory gated)",
                         observation_sequence,
                     )
+                    received_first = True
+                    must_go = True
                     continue
                 received_first = True
                 must_go = True

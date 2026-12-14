@@ -146,6 +146,9 @@ class WbcAdapter:
             ),
         ]
         self.publisher = self.node.create_publisher(Trajectory, "/control/trajectory", 1)
+        self.intention_publisher = self.node.create_publisher(
+            JointState, "/skye/policy_intention", 10
+        )
         self.cfg_client = self.node.create_client(GetControlCfg, "/control/get_control_cfg")
         self.hold_client = self.node.create_client(Trigger, "/control/hold")
         self.thread = threading.Thread(target=self._spin, name="policy-wbc-feedback", daemon=True)
@@ -340,6 +343,13 @@ class WbcAdapter:
         self._future = []
         stamp = self.node.get_clock().now().to_msg()
         self.publisher.publish(trajectory_dict_to_msg(spec, stamp_msg=stamp))
+
+    def publish_policy_intention(self, names: list[str], positions: list[float]) -> None:
+        message = JointState()
+        message.header.stamp = self.node.get_clock().now().to_msg()
+        message.name = list(names)
+        message.position = [float(p) for p in positions]
+        self.intention_publisher.publish(message)
 
     def executed_command(self) -> np.ndarray:
         samples = self._samples(ARM_NAMES, commands=True)

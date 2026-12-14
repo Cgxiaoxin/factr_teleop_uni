@@ -27,6 +27,7 @@ from policy_mpc_client.protocol import (
     parse_float32,
     parse_json,
 )
+from policy_mpc_client.trajectory_builder import ARM_NAMES, policy_gripper_to_opening
 from policy_mpc_client.units import (
     ACTION_GRIPPER_UNIT,
     POLICY_ARM_UNIT,
@@ -128,7 +129,7 @@ def observation_request_allowed(
     observation_timestep: int,
     last_sent_timestep: int,
 ) -> bool:
-    """Wired send predicate, plus a hard stop when mode is not AUTONOMOUS."""
+    """Wired send predicate; gated when mode disallows policy requests."""
     if not gate.requests_allowed():
         return False
     return (
@@ -157,6 +158,37 @@ def accept_chunk(
         chunk[:, 14] = 0.0
     accepted, stale = actions.merge(chunk, int(start_timestep), int(action_stride))
     return accepted, stale, "merged"
+
+
+def intention_from_policy_chunk(
+    policy_chunk: np.ndarray,
+    *,
+    zero_left_gripper: bool = True,
+) -> tuple[list[str], list[float]]:
+    """Follower joint names + positions (rad) from the first action in a policy chunk."""
+    chunk = policy_actions_to_robot(policy_chunk)
+    if chunk.ndim != 2 or chunk.shape[0] < 1:
+        raise ValueError("policy chunk must contain at least one action")
+    action = chunk[0].copy()
+    if zero_left_gripper:
+        action[14] = 0.0
+    positions = np.deg2rad(action[:14]).tolist()
+    positions.append(policy_gripper_to_opening(float(action[15])))
+    return ARM_NAMES + ["gripper_R"], positions
+
+
+def publish_policy_intention_from_chunk(
+    publisher: Any,
+    policy_chunk: np.ndarray,
+    *,
+    zero_left_gripper: bool = True,
+) -> tuple[list[str], list[float]]:
+    """Publish ``/skye/policy_intention`` when a new policy chunk arrives."""
+    names, positions = intention_from_policy_chunk(
+        policy_chunk, zero_left_gripper=zero_left_gripper
+    )
+    publisher.publish_policy_intention(names, positions)
+    return names, positions
 
 
 def consume_mode_edge(gate: ModeGate, actions: ActionBuffer, publisher: Any, *, hold_on_clear: bool) -> bool:

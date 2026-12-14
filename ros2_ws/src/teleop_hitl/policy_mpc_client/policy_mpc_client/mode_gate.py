@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 
+_INFER_MODES = frozenset({"AUTONOMOUS", "HANDOVER_SYNC", "HUMAN"})
+
+
 class ModeGate:
-    """Allow policy I/O only in AUTONOMOUS; signal buffer clear on exit."""
+    """Infer while AUTONOMOUS|HANDOVER_SYNC|HUMAN; apply trajectory only in AUTONOMOUS."""
 
     def __init__(self) -> None:
         self._mode = ""
@@ -16,7 +19,7 @@ class ModeGate:
         self._mode = mode
 
     def requests_allowed(self) -> bool:
-        return self._mode == "AUTONOMOUS"
+        return self._mode in _INFER_MODES
 
     def apply_allowed(self) -> bool:
         return self._mode == "AUTONOMOUS"
