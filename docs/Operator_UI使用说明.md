@@ -52,6 +52,18 @@ DAgger 模式暂不支持。
 
 ## DAgger 会话
 
+### 单臂 / 双臂（launch `side`）
+
+DAgger **不在 UI 里**开关主臂（无 leader 使能按钮）。单臂采集请在启动 UI **之前**改配置并重启会话：
+
+- 文件：`ros2_ws/src/factr_operator_ui/config/default.yaml`
+- 键：`side: dual | left | right`（默认 `dual`）
+- Playbook 会把该值传入 `start_dagger_local.sh` 的 `side:=`（仅拉起对应侧 leaders / 资源）
+
+面板只读显示 **当前侧**（来自 snapshot）。改 `side` 后需重新「启动会话」才生效。
+
+### 控制流
+
 THOR/ORIN → DAgger → 启动会话：
 
 1. 远端 pnc bringup  
@@ -63,9 +75,12 @@ THOR/ORIN → DAgger → 启动会话：
 | UI | 状态 |
 |----|------|
 | 开始推理 | IDLE → AUTONOMOUS |
+| 接管并进入遥操 | AUTONOMOUS 下一键：`takeover` → 等 SYNCED → 自动 `enter_teleop`（超时请用手动两步） |
 | 接管同步 | → HANDOVER_SYNC |
 | 进入遥操 | → HUMAN（需 SYNCED） |
 | 交还策略 | → AUTONOMOUS |
+
+交还前 UI 会按 `/skye/handback_status` **软提示**关节偏差（约 10°/关节）；不阻止交还。策略意图弹簧力反馈暂未实现（见 [Dagger/failure_guided_collection.md](Dagger/failure_guided_collection.md)）。
 
 DAgger 干预命令经 SSH 发到远端 `/skye/intervention_cmd`（PC↔Thor 遥操走 ZMQ，不共 Domain）。
 

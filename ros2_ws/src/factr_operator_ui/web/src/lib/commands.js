@@ -95,9 +95,11 @@ export function commandAllowed(op, snapshot) {
     return { allowed: true, reason: '' };
   }
 
-  if (op === 'takeover') {
+  if (op === 'takeover' || op === 'takeover_and_enter') {
     if (hitlMode !== 'AUTONOMOUS') {
-      return { allowed: false, reason: '仅在自主模式（AUTONOMOUS）时可接管同步' };
+      const label =
+        op === 'takeover_and_enter' ? '可一键接管并进入遥操' : '可接管同步';
+      return { allowed: false, reason: `仅在自主模式（AUTONOMOUS）时${label}` };
     }
     return { allowed: true, reason: '' };
   }

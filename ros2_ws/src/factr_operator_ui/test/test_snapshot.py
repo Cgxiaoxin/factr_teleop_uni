@@ -244,6 +244,48 @@ def test_robot_state_cached_in_mailbox():
     assert bridge.mailbox()["robot_state"] == [1, 2]
 
 
+def test_snapshot_exposes_side_from_cfg():
+    from factr_operator_ui.snapshot import SnapshotBuilder
+    from factr_operator_ui.session_state import SessionLogic, UiMode
+
+    logic = SessionLogic()
+    logic.begin_start("thor", UiMode.dagger)
+    logic.precheck_ok()
+    logic.mark_ready()
+
+    class FakeSup:
+        cfg = {"side": "left"}
+
+        def snapshot_fields(self):
+            return {"state": "READY", "profile": "thor", "mode": "dagger", "step": None}
+
+    FakeSup.logic = logic
+    snap = SnapshotBuilder().build(FakeSup(), FakeBridge(), pending_op=None)
+    assert snap["side"] == "left"
+    assert snap["session"]["side"] == "left"
+
+
+def test_snapshot_side_defaults_to_dual():
+    from factr_operator_ui.snapshot import SnapshotBuilder
+    from factr_operator_ui.session_state import SessionLogic, UiMode
+
+    logic = SessionLogic()
+    logic.begin_start("thor", UiMode.dagger)
+    logic.precheck_ok()
+    logic.mark_ready()
+
+    class FakeSup:
+        cfg = {}
+
+        def snapshot_fields(self):
+            return {"state": "READY", "profile": "thor", "mode": "dagger", "step": None}
+
+    FakeSup.logic = logic
+    snap = SnapshotBuilder().build(FakeSup(), FakeBridge(), pending_op=None)
+    assert snap["side"] == "dual"
+    assert snap["session"]["side"] == "dual"
+
+
 def test_snapshot_exposes_handback():
     from factr_operator_ui.snapshot import SnapshotBuilder
     from factr_operator_ui.session_state import SessionLogic, UiMode

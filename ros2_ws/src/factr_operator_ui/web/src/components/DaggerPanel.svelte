@@ -9,8 +9,15 @@
   const dispatch = createEventDispatcher();
 
   let busyOp = '';
+  let latestSnapshot = null;
+
+  const TAKEOVER_ENTER_TIMEOUT_MS = 40_000;
+  const SNAPSHOT_POLL_MS = 250;
+
+  $: latestSnapshot = snapshot;
 
   $: hitlMode = snapshot?.hitl?.mode;
+  $: configuredSide = snapshot?.side ?? snapshot?.session?.side;
   $: hitlSource = snapshot?.hitl?.source;
   $: teleopState = snapshot?.teleop?.state;
   $: hitlClass = hitlModeClass(hitlMode);
@@ -25,6 +32,7 @@
 
   $: gateStart = commandAllowed('start_policy', snapshot);
   $: gateTakeover = commandAllowed('takeover', snapshot);
+  $: gateTakeoverEnter = commandAllowed('takeover_and_enter', snapshot);
   $: gateEnter = commandAllowed('enter_teleop', snapshot);
   $: gateReturn = commandAllowed('return', snapshot);
   $: pendingOp = snapshot?.pending_op;
@@ -57,6 +65,48 @@
       busyOp = '';
     }
   }
+
+  function readyForEnterTeleop(snap) {
+    if (!snap) return false;
+    return commandAllowed('enter_teleop', snap).allowed;
+  }
+
+  function sleep(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function waitForSyncedAfterTakeover() {
+    const deadline = Date.now() + TAKEOVER_ENTER_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (readyForEnterTeleop(latestSnapshot)) {
+        return true;
+      }
+      await sleep(SNAPSHOT_POLL_MS);
+    }
+    return false;
+  }
+
+  async function runTakeoverAndEnterTeleop() {
+    if (!gateTakeoverEnter.allowed || commandBusy) return;
+
+    busyOp = 'takeover_and_enter';
+    try {
+      await postCommand('takeover');
+      const synced = await waitForSyncedAfterTakeover();
+      if (!synced) {
+        dispatch(
+          'error',
+          '接管后等待小臂同步（SYNCED）超时，请手动点「进入遥操」或重试',
+        );
+        return;
+      }
+      await postCommand('enter_teleop');
+    } catch (err) {
+      dispatch('error', err.message);
+    } finally {
+      busyOp = '';
+    }
+  }
 </script>
 
 <h2 class="panel-title">DAgger 人机协同</h2>
@@ -66,8 +116,18 @@
   <p class="hitl-source mono">source: {hitlSource}</p>
 {/if}
 <p class="mono teleop-line">teleop: {teleopState ?? '—'}</p>
+<p class="mono side-line">当前侧: {configuredSide ?? '—'}</p>
 
 <div class="action-grid action-grid-dagger">
+  <button
+    type="button"
+    class="btn btn-primary action-btn action-btn-large takeover-enter-btn"
+    disabled={!gateTakeoverEnter.allowed || commandBusy}
+    title={gateTakeoverEnter.reason || '接管同步并等待 SYNCED 后自动进入遥操'}
+    on:click={runTakeoverAndEnterTeleop}
+  >
+    接管并进入遥操
+  </button>
   <button
     type="button"
     class="btn btn-primary action-btn action-btn-large"
@@ -137,10 +197,13 @@
   .hitl-sync { color: #c48a2a; }
   .hitl-human { color: #3b7ddd; }
   .hitl-idle { color: #888; }
-  .hitl-source, .teleop-line {
+  .hitl-source, .teleop-line, .side-line {
     margin: 0 0 0.75rem;
     opacity: 0.8;
     font-size: 0.85rem;
+  }
+  .takeover-enter-btn {
+    grid-column: 1 / -1;
   }
   .action-grid-dagger {
     display: grid;

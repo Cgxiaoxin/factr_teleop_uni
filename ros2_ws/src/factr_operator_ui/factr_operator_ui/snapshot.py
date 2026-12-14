@@ -31,17 +31,19 @@ class SnapshotBuilder:
         bridge: _BridgeLike,
         pending_op: str | None,
     ) -> dict[str, Any]:
-        session = supervisor.snapshot_fields()
+        session = dict(supervisor.snapshot_fields())
         mailbox = bridge.mailbox()
         logic = supervisor.logic
+        cfg = getattr(supervisor, "cfg", {}) or {}
+        side = str(cfg.get("side") or "dual")
+        session["side"] = side
+        features = cfg.get("features") or {}
 
         teleop_state = mailbox.get("teleop_state")
         align_status = mailbox.get("align_status")
         hitl_mode = mailbox.get("hitl_mode")
         hitl_source = mailbox.get("hitl_source")
         health_map = mailbox.get("health") or {}
-        cfg = getattr(supervisor, "cfg", {}) or {}
-        features = cfg.get("features") or {}
 
         hint = next_hint(
             session=logic,
@@ -61,6 +63,7 @@ class SnapshotBuilder:
 
         return {
             "session": session,
+            "side": side,
             "teleop": {"state": teleop_state},
             "align": {"status": align_status},
             "arm": mailbox.get("arm_status"),
