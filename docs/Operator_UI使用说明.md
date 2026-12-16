@@ -97,6 +97,10 @@ ROBOT_PROFILE=orin ./docs/script/kill_remote_bringup.sh
 
 # 杀掉并重新 bringup + recover
 ROBOT_PROFILE=thor ./docs/script/restart_remote_bringup.sh
+
+# pkill UI
+pgrep -af operator_ui        # 查看 PID（会有 ros2 run 父进程 + 实际进程两个）
+pkill -f factr_operator_ui
 ```
 
 ## CLI
