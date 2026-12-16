@@ -22,8 +22,10 @@ ALLOWED_OPS: frozenset[str] = frozenset(
         "stop_motion",
         "drag_start",
         "drag_stop",
-        "go_home_left",
-        "go_home_right",
+        "go_home_left_load",
+        "go_home_left_unload",
+        "go_home_right_load",
+        "go_home_right_unload",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",
@@ -31,7 +33,13 @@ ALLOWED_OPS: frozenset[str] = frozenset(
     }
 )
 
-_ARM_OPS = frozenset({"drag_start", "drag_stop", "go_home_left", "go_home_right"})
+_HOME_OPS = (
+    "go_home_left_load",
+    "go_home_left_unload",
+    "go_home_right_load",
+    "go_home_right_unload",
+)
+_ARM_OPS = frozenset({"drag_start", "drag_stop", *_HOME_OPS})
 _TELEOP_ACTIVE = ("TELEOP_SYNCING", "SYNCED", "TELEOP")
 _ARM_BUSY_PHASES = ("switching", "homing")
 
@@ -53,8 +61,10 @@ _TELEOP_OPS = frozenset(
         "align_cancel",
         "drag_start",
         "drag_stop",
-        "go_home_left",
-        "go_home_right",
+        "go_home_left_load",
+        "go_home_left_unload",
+        "go_home_right_load",
+        "go_home_right_unload",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",

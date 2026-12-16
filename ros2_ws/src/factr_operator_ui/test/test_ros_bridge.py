@@ -341,6 +341,14 @@ def test_health_map_exposes_teleop_and_marvin_alias():
     assert health["marvin"] == health["teleop"]
 
 
+HOME_OPS = (
+    "go_home_left_load",
+    "go_home_left_unload",
+    "go_home_right_load",
+    "go_home_right_unload",
+)
+
+
 def test_dispatch_plan_drag_and_home():
     from factr_operator_ui.ros_bridge import dispatch_plan
 
@@ -348,10 +356,9 @@ def test_dispatch_plan_drag_and_home():
         "setbool", "/follower/drag", "true")
     assert dispatch_plan("drag_stop", UiMode.teleop_record) == (
         "setbool", "/follower/drag", "false")
-    assert dispatch_plan("go_home_left", UiMode.teleop_record) == (
-        "trigger", "/follower/go_home_left", "")
-    assert dispatch_plan("go_home_right", UiMode.teleop_record) == (
-        "trigger", "/follower/go_home_right", "")
+    for op in HOME_OPS:
+        assert dispatch_plan(op, UiMode.teleop_record) == (
+            "trigger", f"/follower/{op}", "")
 
 
 def test_dispatch_drag_calls_setbool_with_value():
@@ -371,12 +378,9 @@ def test_dispatch_go_home_uses_trigger():
     calls = []
     bridge._call_trigger = lambda svc, op: calls.append((svc, op)) or (True, "")
 
-    assert bridge.dispatch("go_home_left") == (True, "")
-    assert bridge.dispatch("go_home_right") == (True, "")
-    assert calls == [
-        ("/follower/go_home_left", "go_home_left"),
-        ("/follower/go_home_right", "go_home_right"),
-    ]
+    for op in HOME_OPS:
+        assert bridge.dispatch(op) == (True, "")
+    assert calls == [(f"/follower/{op}", op) for op in HOME_OPS]
 
 
 def test_ingest_handback_status_updates_mailbox():

@@ -1,6 +1,13 @@
 from factr_operator_ui.commands import ALLOWED_OPS, command_allowed, validate_op
 from factr_operator_ui.session_state import SessionLogic, SessionState, UiMode
 
+HOME_OPS = (
+    "go_home_left_load",
+    "go_home_left_unload",
+    "go_home_right_load",
+    "go_home_right_unload",
+)
+
 
 def test_allowed_ops_exact_set():
     assert ALLOWED_OPS == frozenset(
@@ -21,8 +28,10 @@ def test_allowed_ops_exact_set():
             "stop_motion",
             "drag_start",
             "drag_stop",
-            "go_home_left",
-            "go_home_right",
+            "go_home_left_load",
+            "go_home_left_unload",
+            "go_home_right_load",
+            "go_home_right_unload",
             "leader_left_off",
             "leader_left_on",
             "leader_right_off",
@@ -290,10 +299,10 @@ def _arm_ok(op, teleop_state=None, phase=None, session=None):
 
 def test_go_home_and_drag_allowed_before_sync():
     for state in (None, "IDLE"):
-        assert _arm_ok("go_home_left", state)[0]
-        assert _arm_ok("go_home_right", state)[0]
+        for op in HOME_OPS:
+            assert _arm_ok(op, state)[0]
         assert _arm_ok("drag_start", state)[0]
-    for op in ("go_home_left", "go_home_right"):
+    for op in HOME_OPS:
         assert _arm_ok(op, None, "done")[0]
         assert _arm_ok(op, None, "failed")[0]
         assert _arm_ok(op, None, "drag")[0]  # auto-exits drag first
@@ -301,14 +310,14 @@ def test_go_home_and_drag_allowed_before_sync():
 
 def test_arm_ops_blocked_once_teleop_started():
     for state in ("TELEOP_SYNCING", "SYNCED", "TELEOP"):
-        for op in ("go_home_left", "go_home_right", "drag_start", "drag_stop"):
+        for op in (*HOME_OPS, "drag_start", "drag_stop"):
             ok, reason = _arm_ok(op, state)
             assert not ok and "停止遥操" in reason
 
 
 def test_arm_ops_blocked_while_busy():
     for phase in ("switching", "homing"):
-        for op in ("go_home_left", "go_home_right", "drag_start", "drag_stop"):
+        for op in (*HOME_OPS, "drag_start", "drag_stop"):
             assert not _arm_ok(op, None, phase)[0]
 
 
@@ -324,11 +333,11 @@ def test_arm_ops_rejected_in_dagger_mode():
     s.begin_start("thor", UiMode.dagger)
     s.precheck_ok()
     s.mark_ready()
-    assert not _arm_ok("go_home_left", None, session=s)[0]
+    assert not _arm_ok("go_home_left_load", None, session=s)[0]
 
 
 def test_arm_ops_need_ready_session():
-    ok, _ = _arm_ok("go_home_left", None, session=SessionLogic())
+    ok, _ = _arm_ok("go_home_left_load", None, session=SessionLogic())
     assert not ok
 
 

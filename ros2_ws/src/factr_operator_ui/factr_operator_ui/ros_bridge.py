@@ -52,8 +52,10 @@ _DRAG_OPS: dict[str, bool] = {"drag_start": True, "drag_stop": False}
 _DRAG_SERVICE = "/follower/drag"
 
 _TRIGGER_OPS: dict[str, str] = {
-    "go_home_left": "/follower/go_home_left",
-    "go_home_right": "/follower/go_home_right",
+    "go_home_left_load": "/follower/go_home_left_load",
+    "go_home_left_unload": "/follower/go_home_left_unload",
+    "go_home_right_load": "/follower/go_home_right_load",
+    "go_home_right_unload": "/follower/go_home_right_unload",
     "emergency_stop": "/follower/emergency_stop",
     "hold_current": "/follower/hold_current",
     "stop_motion": "/follower/stop_motion",
