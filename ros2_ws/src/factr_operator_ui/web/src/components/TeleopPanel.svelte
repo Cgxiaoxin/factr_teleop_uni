@@ -28,9 +28,22 @@
   $: homing = armPhase === 'homing';
   $: dragOp = dragActive ? 'drag_stop' : 'drag_start';
   $: gateDrag = commandAllowed(dragOp, snapshot);
-  $: gateHome = homing
-    ? { allowed: true, reason: '取消回 Home' }
-    : commandAllowed('go_home', snapshot);
+  $: homePreset = arm?.home_preset ?? '';
+  const HOME_BUTTONS = [
+    { op: 'go_home_left', preset: 'left_home', label: '回左侧 Home' },
+    { op: 'go_home_right', preset: 'right_home', label: '回右侧 Home' },
+  ];
+  // While homing only the active preset's button stays enabled (acts as cancel).
+  $: homeGates = Object.fromEntries(
+    HOME_BUTTONS.map((btn) => [
+      btn.op,
+      homing
+        ? homePreset === btn.preset
+          ? { allowed: true, reason: '取消回 Home' }
+          : { allowed: false, reason: '回 Home 进行中' }
+        : commandAllowed(btn.op, snapshot),
+    ]),
+  );
   $: speedPct = Math.round((arm?.speed_scale ?? 0.08) * 100);
   $: armLine = armStatusLine(arm);
   $: pendingOp = snapshot?.pending_op;
@@ -55,7 +68,7 @@
       case 'switching':
         return a.message || '切换中…';
       case 'homing':
-        return `回 Home 中 ${Math.round((a.progress ?? 0) * 100)}% · 剩余约 ${a.eta_s ?? 0}s`;
+        return `${a.home_preset === 'right_home' ? '回右侧 Home' : '回左侧 Home'} 中 ${Math.round((a.progress ?? 0) * 100)}% · 剩余约 ${a.eta_s ?? 0}s`;
       case 'done':
         return '已到达 Home，可进行小臂同步';
       case 'failed':
@@ -70,20 +83,20 @@
     await runOp(dragOp);
   }
 
-  async function goHome() {
-    if (commandBusy || !gateHome.allowed) return;
+  async function goHome(btn) {
+    if (commandBusy || !homeGates[btn.op].allowed) return;
     if (homing) {
       await runOp('stop_motion');
       return;
     }
     if (
       !confirm(
-        `请确认双臂已处于无碰撞位姿。\n将以 ${speedPct}% 速度回到 Home 位姿（夹爪张开），\n运行中可点「取消」或急停。`,
+        `请确认双臂已处于无碰撞位姿。\n将以 ${speedPct}% 速度回到${btn.label.slice(1)}位姿（夹爪张开），\n运行中可点「取消」或急停。`,
       )
     ) {
       return;
     }
-    await runOp('go_home');
+    await runOp(btn.op);
   }
 
   async function runOp(op) {
@@ -142,7 +155,7 @@
 </dl>
 
 <div class="prepare-block">
-  <div class="prepare-row">
+  <div class="prepare-row prepare-row-single">
     <button
       type="button"
       class="btn btn-neutral action-btn"
@@ -153,15 +166,19 @@
     >
       {dragActive ? '结束拖拽' : '拖拽'}
     </button>
-    <button
-      type="button"
-      class="btn action-btn {homing ? 'btn-amber' : 'btn-neutral'}"
-      disabled={!gateHome.allowed || commandBusy}
-      title={gateHome.reason || `回 Home（${speedPct}% 速度）`}
-      on:click={goHome}
-    >
-      {homing ? '取消回 Home' : '回 Home'}
-    </button>
+  </div>
+  <div class="prepare-row">
+    {#each HOME_BUTTONS as btn (btn.op)}
+      <button
+        type="button"
+        class="btn action-btn {homing && homePreset === btn.preset ? 'btn-amber' : 'btn-neutral'}"
+        disabled={!homeGates[btn.op].allowed || commandBusy}
+        title={homeGates[btn.op].reason || `${btn.label}（${speedPct}% 速度）`}
+        on:click={() => goHome(btn)}
+      >
+        {homing && homePreset === btn.preset ? `取消${btn.label}` : btn.label}
+      </button>
+    {/each}
   </div>
   {#if homing}
     <progress class="home-progress" max="1" value={arm?.progress ?? 0}></progress>
@@ -234,6 +251,10 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0.5rem;
+  }
+  .prepare-row-single {
+    grid-template-columns: 1fr;
+    margin-bottom: 0.5rem;
   }
   .home-progress {
     width: 100%;

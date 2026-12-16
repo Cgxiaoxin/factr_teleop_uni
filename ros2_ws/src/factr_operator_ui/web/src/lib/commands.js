@@ -1,7 +1,7 @@
 /** Mirror backend command_allowed for UI button disable states. */
 
 const OPERATIONAL_STATES = ['READY', 'RUNNING', 'DEGRADED'];
-const ARM_OPS = ['drag_start', 'drag_stop', 'go_home'];
+const ARM_OPS = ['drag_start', 'drag_stop', 'go_home_left', 'go_home_right'];
 const TELEOP_OPS = [
   'switch_sync',
   'switch_teleop',
