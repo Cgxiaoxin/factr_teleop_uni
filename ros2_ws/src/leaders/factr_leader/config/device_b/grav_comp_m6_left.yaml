@@ -27,9 +27,10 @@ controller:
   limit_barrier_control:
     enable: true
     joint:
-      limit_max: [3.0, 2.09, 3.0, 1.0, 3.0, 0.9, 1.5]
-      limit_min: [-3.0, -2.09, -3.0, -2.4, -3.0, -0.9, -1.5]
-      safety_margin: 0.1
+      # J4=-145~+60°, J6=±62°, J7=±91°；safety_margin=0 → sync 与软限位对齐
+      limit_max: [3.0, 2.09, 3.0, 1.0472, 3.0, 1.0821, 1.5882]
+      limit_min: [-3.0, -2.09, -3.0, -2.5307, -3.0, -1.0821, -1.5882]
+      safety_margin: 0.0
       kp: 0.603561658022
       kd: 0.04315069084
     gripper:
