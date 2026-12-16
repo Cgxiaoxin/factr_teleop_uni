@@ -288,7 +288,7 @@
   }
   .home-title {
     margin: 0 0 0.35rem;
-    font-size: 0.75rem;
+    font-size: 0.875rem;
     font-weight: 600;
     color: var(--ink-muted);
   }
@@ -305,8 +305,12 @@
   .home-group-title {
     display: block;
     margin-bottom: 0.3rem;
-    font-size: 0.7rem;
+    font-size: 0.85rem;
     color: var(--ink-muted);
+  }
+  .home-group-btns :global(.btn) {
+    font-size: 0.95rem;
+    padding: 0.55rem 0.9rem;
   }
   .home-group-btns {
     display: grid;
