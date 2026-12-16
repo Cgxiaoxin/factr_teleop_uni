@@ -165,11 +165,11 @@
   }
 </script>
 
-<h2 class="panel-title">双臂遥操</h2>
+<h2 class="panel-title panel-heading">双臂遥操</h2>
 
-<dl class="status-grid">
-  <div><dt>遥操状态</dt><dd class="mono">{teleopState ?? '—'}</dd></div>
-</dl>
+<p class="panel-heading status-line">
+  遥操状态{#if teleopState}<span class="status-value mono">{teleopState}</span>{/if}
+</p>
 
 <div class="prepare-block">
   <div class="prepare-row prepare-row-single">
@@ -185,11 +185,11 @@
     </button>
   </div>
   <div class="home-block">
-    <p class="home-title">回 Home</p>
+    <p class="home-title panel-heading">回 Home</p>
     <div class="home-groups">
       {#each HOME_GROUPS as group (group.id)}
         <div class="home-group">
-          <span class="home-group-title mono">{group.title}</span>
+          <span class="home-group-title panel-heading">{group.title}</span>
           <div class="home-group-btns">
             {#each group.buttons as btn (btn.op)}
               {@const active = homing && homePreset === btn.preset}
@@ -286,11 +286,23 @@
   .home-block {
     margin-top: 0.65rem;
   }
+  /* 面板内各级小标题统一：双臂遥操 / 遥操状态 / 回 Home / 左侧工位 */
+  .panel-heading {
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ink-muted);
+  }
+  .status-line {
+    margin: 0 0 0.65rem;
+  }
+  .status-value {
+    margin-left: 0.6rem;
+    color: var(--ink);
+  }
   .home-title {
     margin: 0 0 0.35rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--ink-muted);
   }
   .home-groups {
     display: grid;
@@ -305,8 +317,6 @@
   .home-group-title {
     display: block;
     margin-bottom: 0.3rem;
-    font-size: 0.85rem;
-    color: var(--ink-muted);
   }
   .home-group-btns :global(.btn) {
     font-size: 0.95rem;
