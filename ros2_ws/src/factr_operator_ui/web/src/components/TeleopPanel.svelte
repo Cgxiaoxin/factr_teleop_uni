@@ -29,10 +29,27 @@
   $: dragOp = dragActive ? 'drag_stop' : 'drag_start';
   $: gateDrag = commandAllowed(dragOp, snapshot);
   $: homePreset = arm?.home_preset ?? '';
-  const HOME_BUTTONS = [
-    { op: 'go_home_left', preset: 'left_home', label: '回左侧 Home' },
-    { op: 'go_home_right', preset: 'right_home', label: '回右侧 Home' },
+  // 两个工位 × 上料/下料 = 4 个 Home 预设（与 bridge HOME_PRESETS 对应）。
+  const HOME_GROUPS = [
+    {
+      id: 'left',
+      title: '左侧工位',
+      buttons: [
+        { op: 'go_home_left_load', preset: 'left_load', label: '上料 Home', full: '左侧 · 上料 Home' },
+        { op: 'go_home_left_unload', preset: 'left_unload', label: '下料 Home', full: '左侧 · 下料 Home' },
+      ],
+    },
+    {
+      id: 'right',
+      title: '右侧工位',
+      buttons: [
+        { op: 'go_home_right_load', preset: 'right_load', label: '上料 Home', full: '右侧 · 上料 Home' },
+        { op: 'go_home_right_unload', preset: 'right_unload', label: '下料 Home', full: '右侧 · 下料 Home' },
+      ],
+    },
   ];
+  const HOME_BUTTONS = HOME_GROUPS.flatMap((g) => g.buttons);
+  const HOME_LABELS = Object.fromEntries(HOME_BUTTONS.map((b) => [b.preset, b.full]));
   // While homing only the active preset's button stays enabled (acts as cancel).
   $: homeGates = Object.fromEntries(
     HOME_BUTTONS.map((btn) => [
@@ -68,7 +85,7 @@
       case 'switching':
         return a.message || '切换中…';
       case 'homing':
-        return `${a.home_preset === 'right_home' ? '回右侧 Home' : '回左侧 Home'} 中 ${Math.round((a.progress ?? 0) * 100)}% · 剩余约 ${a.eta_s ?? 0}s`;
+        return `回${HOME_LABELS[a.home_preset] ?? 'Home'} 中 ${Math.round((a.progress ?? 0) * 100)}% · 剩余约 ${a.eta_s ?? 0}s`;
       case 'done':
         return '已到达 Home，可进行小臂同步';
       case 'failed':
@@ -91,7 +108,7 @@
     }
     if (
       !confirm(
-        `请确认双臂已处于无碰撞位姿。\n将以 ${speedPct}% 速度回到${btn.label.slice(1)}位姿（夹爪张开），\n运行中可点「取消」或急停。`,
+        `请确认双臂已处于无碰撞位姿。\n将以 ${speedPct}% 速度回到「${btn.full}」位姿（夹爪张开），\n运行中可点「取消」或急停。`,
       )
     ) {
       return;
@@ -167,18 +184,29 @@
       {dragActive ? '结束拖拽' : '拖拽'}
     </button>
   </div>
-  <div class="prepare-row">
-    {#each HOME_BUTTONS as btn (btn.op)}
-      <button
-        type="button"
-        class="btn action-btn {homing && homePreset === btn.preset ? 'btn-amber' : 'btn-neutral'}"
-        disabled={!homeGates[btn.op].allowed || commandBusy}
-        title={homeGates[btn.op].reason || `${btn.label}（${speedPct}% 速度）`}
-        on:click={() => goHome(btn)}
-      >
-        {homing && homePreset === btn.preset ? `取消${btn.label}` : btn.label}
-      </button>
-    {/each}
+  <div class="home-block">
+    <p class="home-title">回 Home</p>
+    <div class="home-groups">
+      {#each HOME_GROUPS as group (group.id)}
+        <div class="home-group">
+          <span class="home-group-title mono">{group.title}</span>
+          <div class="home-group-btns">
+            {#each group.buttons as btn (btn.op)}
+              {@const active = homing && homePreset === btn.preset}
+              <button
+                type="button"
+                class="btn action-btn {active ? 'btn-amber' : 'btn-neutral'}"
+                disabled={!homeGates[btn.op].allowed || commandBusy}
+                title={homeGates[btn.op].reason || `${btn.full}（${speedPct}% 速度）`}
+                on:click={() => goHome(btn)}
+              >
+                {active ? `取消${btn.label}` : btn.label}
+              </button>
+            {/each}
+          </div>
+        </div>
+      {/each}
+    </div>
   </div>
   {#if homing}
     <progress class="home-progress" max="1" value={arm?.progress ?? 0}></progress>
@@ -254,7 +282,36 @@
   }
   .prepare-row-single {
     grid-template-columns: 1fr;
-    margin-bottom: 0.5rem;
+  }
+  .home-block {
+    margin-top: 0.65rem;
+  }
+  .home-title {
+    margin: 0 0 0.35rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-muted);
+  }
+  .home-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .home-group {
+    border-left: 2px solid var(--accent);
+    padding-left: 0.5rem;
+    min-width: 0;
+  }
+  .home-group-title {
+    display: block;
+    margin-bottom: 0.3rem;
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+  }
+  .home-group-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem;
   }
   .home-progress {
     width: 100%;
