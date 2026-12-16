@@ -14,9 +14,6 @@ wbc_robot_bridge:
     interpolate_action_chunk: true
     policy_chunk_topic: /follower/policy_action_chunk
     # 关节限位（左右相同，rad）。机型 Marvin M6-S CCS-696 V4.0（Gento_Sky.urdf / skye_m6.urdf）。
-    # 以真机实测为准：J1/J3/J5 = ±2.9671（±170°，URDF 为 ±178° 偏宽）；
-    # J2 = ±2.09（±119.7°）；J4 = -2.5307 ~ +1.0472（-145° ~ +60°，非对称）；
-    # J6 = ±1.0472（±60°）；J7 = ±1.57（±90°）。
     left_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0472, -1.57]
     left_joint_max: [2.9671, 2.09, 2.9671, 1.0472, 2.9671, 1.0472, 1.57]
     right_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0472, -1.57]
