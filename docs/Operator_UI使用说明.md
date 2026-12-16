@@ -34,17 +34,17 @@ THOR/ORIN → 双臂遥操 → 启动会话 →（可选：拖拽 / 回 Home）�
 仅「双臂遥操」模式、会话 READY 后、遥操未开始（`teleop_state` 为空或 IDLE）时可用。
 
 - **拖拽 / 结束拖拽**（同一按钮）：从臂切 `drag`，把双臂拖到无碰撞位姿；再点结束，切回阻抗。
-- **回左侧 Home / 回右侧 Home**（两个按钮，各对应一组双臂位姿）：确认后双臂以 **8%** 设备关节速度限位（5–10% 可配）走到 Home，夹爪张开，期间可点「取消」或急停。
+- **回 Home**（左侧 / 右侧工位 × 上料 / 下料，共 4 个按钮，各对应一组双臂位姿）：确认后双臂以 **8%** 设备关节速度限位（5–10% 可配）走到 Home，夹爪张开，期间可点「取消」或急停。
   若仍在拖拽中，会先自动结束拖拽。到位判据：全部关节误差 ≤ 0.025 rad 并持续 0.5 s；超时则保持当前位置并报错。
 - 完成后再「同步」，主臂会自动对齐到 Home 位姿。进入同步/遥操后两个按钮禁用，需先「停止遥操」。
 - 拖拽/回 Home 期间「同步」被禁用；bridge 在此期间屏蔽 leader 指令。
 
 **Home 位姿配置**：`ros2_ws/src/followers/wbc_robot_bridge/config/home_pose.yaml`
-（单位 deg；`home_poses_deg.left_home` / `right_home` 两个预设，每个预设含 `left` / `right` 臂各 7 个关节，Joint1..7，Thor/Orin 共用）。
-每次点「回左侧/右侧 Home」时重新读取，symlink-install 下改完无需重启；超出关节限位会被拒绝。
+（单位 deg；`home_poses_deg` 下 4 个预设 `left_load` / `left_unload` / `right_load` / `right_unload`，每个预设含 `left` / `right` 臂各 7 个关节，Joint1..7，Thor/Orin 共用）。
+每次点「回 Home」时重新读取，symlink-install 下改完无需重启；超出关节限位会被拒绝。
 速度/到位参数在 `config/wbc_robot_bridge.yaml` 的 `home_*`。
 
-bridge 接口：`/follower/drag`（SetBool）、`/follower/go_home_left`、`/follower/go_home_right`（Trigger）、`/follower/arm_status`（JSON 状态）。
+bridge 接口：`/follower/drag`（SetBool）、`/follower/go_home_{left,right}_{load,unload}`（Trigger，共 4 个）、`/follower/arm_status`（JSON 状态）。
 DAgger 模式暂不支持。
 
 - Thor bringup 会覆盖 `RS485_L=485B` / `RS485_R=485A` 与 body IP `6.6.7.191`
