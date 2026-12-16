@@ -14,11 +14,12 @@ wbc_robot_bridge:
     interpolate_action_chunk: true
     policy_chunk_topic: /follower/policy_action_chunk
     # 限位参考 skye_m6.urdf（Marvin M6-S CCS-696 V4.0，左右相同）。
-    # J4 = -2.5307 ~ +1.0472 rad（-145° ~ +60°），非对称。
-    left_joint_min: [-2.97, -2.09, -2.97, -2.5307, -2.97, -1.57, -1.57]
-    left_joint_max: [2.97, 2.09, 2.97, 1.0472, 2.97, 1.57, 1.57]
-    right_joint_min: [-2.97, -2.09, -2.97, -2.5307, -2.97, -1.57, -1.57]
-    right_joint_max: [2.97, 2.09, 2.97, 1.0472, 2.97, 1.57, 1.57]
+    # J1/J3/J5 = ±3.1067 rad（±178°）；J4 = -2.5307 ~ +1.0472 rad（-145° ~ +60°），非对称。
+    # J6 暂保持 ±1.57（URDF 为 ±1.0472，待实测后再定）。
+    left_joint_min: [-3.1067, -2.09, -3.1067, -2.5307, -3.1067, -1.57, -1.57]
+    left_joint_max: [3.1067, 2.09, 3.1067, 1.0472, 3.1067, 1.57, 1.57]
+    right_joint_min: [-3.1067, -2.09, -3.1067, -2.5307, -3.1067, -1.57, -1.57]
+    right_joint_max: [3.1067, 2.09, 3.1067, 1.0472, 3.1067, 1.57, 1.57]
     # 回 Home / 拖拽（位姿见 config/home_pose.yaml，单位 deg）
     home_speed_scale: 0.05          # 占设备关节速度限位的比例（默认 8%）
     home_speed_scale_min: 0.05  
