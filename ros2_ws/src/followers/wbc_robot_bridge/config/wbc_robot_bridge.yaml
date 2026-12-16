@@ -19,9 +19,9 @@ wbc_robot_bridge:
     right_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0472, -1.57]
     right_joint_max: [2.9671, 2.09, 2.9671, 1.0472, 2.9671, 1.0472, 1.57]
     # 回 Home / 拖拽（位姿见 config/home_pose.yaml，单位 deg）
-    home_speed_scale: 0.05          # 占设备关节速度限位的比例（默认 8%）
+    home_speed_scale: 0.25          # 占设备关节速度限位的比例（当前 15%）
     home_speed_scale_min: 0.05  
-    home_speed_scale_max: 0.10
+    home_speed_scale_max: 0.30     # 最大比例 30%
     home_converge_tol_rad: 0.025    # 阻抗跟踪精度有限，到位判据 0.025 rad
     home_converge_hold_s: 0.5
     home_min_duration_s: 1.0
