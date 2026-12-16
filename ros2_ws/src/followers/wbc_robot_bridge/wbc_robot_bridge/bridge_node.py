@@ -79,6 +79,12 @@ PHASE_HOMING = "homing"
 PHASE_DONE = "done"
 PHASE_FAILED = "failed"
 _STREAM_BLOCKED = frozenset({PHASE_SWITCHING, PHASE_DRAG, PHASE_HOMING})
+
+# Home presets in config/home_pose.yaml -> (service name, UI label).
+HOME_PRESETS: dict[str, tuple[str, str]] = {
+    "left_home": ("/follower/go_home_left", "左侧 Home"),
+    "right_home": ("/follower/go_home_right", "右侧 Home"),
+}
 FEEDBACK_FRESH_S = 0.5
 STREAM_ACTIVE_S = 0.5
 STATUS_PERIOD_S = 0.2
@@ -161,6 +167,7 @@ class WbcRobotBridge(Node):
         self._arm_message = ""
         self._arm_busy = False
         self._home_task = False
+        self._home_preset = ""
         self._task_id = 0
         self._home_cancel = threading.Event()
         self._arm_seq = 0
@@ -273,10 +280,12 @@ class WbcRobotBridge(Node):
             SetBool, "/follower/drag", self._handle_drag,
             callback_group=self._svc_group,
         )
-        self.create_service(
-            Trigger, "/follower/go_home", self._handle_go_home,
-            callback_group=self._svc_group,
-        )
+        for _preset, (_srv, _label) in HOME_PRESETS.items():
+            self.create_service(
+                Trigger, _srv,
+                lambda req, resp, p=_preset: self._handle_go_home(req, resp, p),
+                callback_group=self._svc_group,
+            )
         self.create_service(
             Trigger, "/follower/hold_current", self._handle_hold,
             callback_group=self._svc_group,
@@ -595,6 +604,7 @@ class WbcRobotBridge(Node):
             "eta_s": round(eta, 1),
             "speed_scale": self._home_scale,
             "homed": self._homed,
+            "home_preset": self._home_preset,
             "seq": self._arm_seq,
         }
 
@@ -690,7 +700,8 @@ class WbcRobotBridge(Node):
         response.message = "drag enter requested" if request.data else "drag exit requested"
         return response
 
-    def _handle_go_home(self, request, response):  # noqa: ARG002
+    def _handle_go_home(self, request, response, preset: str = "left_home"):  # noqa: ARG002
+        label = HOME_PRESETS[preset][1]
         with self._arm_lock:
             err = self._precheck_arm_task()
             pose = None
@@ -698,7 +709,7 @@ class WbcRobotBridge(Node):
                 err = "关节反馈不新鲜，无法回 Home"
             if err is None:
                 try:
-                    pose = load_home_pose(self._home_pose_path())
+                    pose = load_home_pose(self._home_pose_path(), preset)
                     err = check_within_limits(
                         pose,
                         {s: self._sessions[s].minimum for s in ("left", "right")},
@@ -714,14 +725,15 @@ class WbcRobotBridge(Node):
             self._arm_busy = True
             self._home_task = True
             self._home_cancel.clear()
+            self._home_preset = preset
             self._task_id += 1
             task_id = self._task_id
-            self._set_phase(PHASE_SWITCHING, "准备回 Home...")
+            self._set_phase(PHASE_SWITCHING, f"准备回{label}...")
         threading.Thread(
             target=self._home_worker, args=(pose, was_drag, task_id), daemon=True
         ).start()
         response.success = True
-        response.message = "go_home started"
+        response.message = f"go_home started ({preset})"
         return response
 
     def _switch_blocking(self, servoing_mode: str, timeout_s: float = 8.0) -> tuple[bool, str]:
@@ -853,7 +865,8 @@ class WbcRobotBridge(Node):
                 self._home_t0 = time.monotonic()
                 self._set_phase(
                     PHASE_HOMING,
-                    f"回 Home 中，速度 {self._home_scale * 100:.0f}%，预计 {duration:.1f}s",
+                    f"回{HOME_PRESETS.get(self._home_preset, ('', 'Home'))[1]} 中，"
+                    f"速度 {self._home_scale * 100:.0f}%，预计 {duration:.1f}s",
                 )
         except Exception as exc:  # noqa: BLE001
             self._set_phase(PHASE_FAILED, f"回 Home 异常: {exc}")

@@ -17,24 +17,34 @@ MIN_JERK_PEAK = 1.875
 Pose = dict[str, tuple[float, ...]]
 
 
-def load_home_pose(path: str) -> Pose:
-    """Load per-arm home pose from YAML (degrees, Joint1..7) and return radians."""
+def load_home_pose(path: str, preset: str | None = None) -> Pose:
+    """Load per-arm home pose from YAML (degrees, Joint1..7) and return radians.
+
+    With ``preset`` the pose is read from ``home_poses_deg.<preset>``; without it
+    the legacy single ``home_pose_deg`` section is used.
+    """
     with open(path, encoding="utf-8") as handle:
         data = yaml.safe_load(handle) or {}
-    section = data.get("home_pose_deg")
+    if preset is None:
+        key = "home_pose_deg"
+        section = data.get(key)
+    else:
+        key = f"home_poses_deg.{preset}"
+        presets = data.get("home_poses_deg")
+        section = presets.get(preset) if isinstance(presets, dict) else None
     if not isinstance(section, dict):
-        raise ValueError("home_pose.yaml needs a 'home_pose_deg' mapping")
+        raise ValueError(f"home_pose.yaml needs a '{key}' mapping")
     pose: Pose = {}
     for side in SIDES:
         values = section.get(side)
         if not isinstance(values, (list, tuple)) or len(values) != N:
-            raise ValueError(f"home_pose_deg.{side} must list {N} joint angles (deg)")
+            raise ValueError(f"{key}.{side} must list {N} joint angles (deg)")
         try:
             rad = tuple(math.radians(float(v)) for v in values)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"home_pose_deg.{side} has a non-numeric value") from exc
+            raise ValueError(f"{key}.{side} has a non-numeric value") from exc
         if not all(math.isfinite(v) for v in rad):
-            raise ValueError(f"home_pose_deg.{side} has a non-finite value")
+            raise ValueError(f"{key}.{side} has a non-finite value")
         pose[side] = rad
     return pose
 

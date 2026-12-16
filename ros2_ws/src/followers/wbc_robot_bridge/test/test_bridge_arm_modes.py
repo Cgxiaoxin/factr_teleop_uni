@@ -42,7 +42,7 @@ def bridge(tmp_path):
     }
     node._home_monitor = ConvergenceMonitor(0.025, 0.0)
     pose = tmp_path / "home.yaml"
-    pose.write_text("home_pose_deg:\n  left: [0,0,0,0,0,0,0]\n  right: [0,0,0,0,0,0,0]\n")
+    pose.write_text("home_poses_deg:\n  left_home:\n    left: [0,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n  right_home:\n    left: [0,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n")
     node.set_parameters([Parameter("home_pose_file", value=str(pose))])
     node._pose_file = pose
     yield node
@@ -67,8 +67,8 @@ def _wait(cond, timeout=3.0):
     return False
 
 
-def _go_home(node):
-    return node._handle_go_home(Trigger.Request(), Trigger.Response())
+def _go_home(node, preset="left_home"):
+    return node._handle_go_home(Trigger.Request(), Trigger.Response(), preset)
 
 
 def _drag(node, enter):
@@ -196,7 +196,7 @@ def test_hold_cancels_homing(bridge):
 def test_go_home_rejects_out_of_limit_pose(bridge):
     _feed(bridge)
     bridge._pose_file.write_text(
-        "home_pose_deg:\n  left: [400,0,0,0,0,0,0]\n  right: [0,0,0,0,0,0,0]\n"
+        "home_poses_deg:\n  left_home:\n    left: [400,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n"
     )
     resp = _go_home(bridge)
     assert not resp.success and "限位" in resp.message
@@ -213,7 +213,7 @@ def test_go_home_rejects_stale_feedback(bridge):
 
 def test_go_home_rejects_bad_config(bridge):
     _feed(bridge)
-    bridge._pose_file.write_text("home_pose_deg:\n  left: [0,0]\n")
+    bridge._pose_file.write_text("home_poses_deg:\n  left_home:\n    left: [0,0]\n")
     resp = _go_home(bridge)
     assert not resp.success and "配置" in resp.message
 
@@ -228,3 +228,26 @@ def test_status_payload_published(bridge):
 
     phases = [json.loads(m.data)["phase"] for m in seen]
     assert phases[-2:] == ["switching", "drag"] or phases[-1] == "drag"
+
+
+def test_go_home_presets_use_their_own_pose(bridge):
+    bridge._pose_file.write_text(
+        "home_poses_deg:\n"
+        "  left_home:\n    left: [10,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n"
+        "  right_home:\n    left: [-20,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n"
+    )
+    _feed(bridge)
+    assert _go_home(bridge, "right_home").success
+    assert _wait(lambda: bridge._arm_phase == "homing")
+    assert bridge._home_plan.goal["left"][0] == pytest.approx(-20 * 3.14159265 / 180, abs=1e-4)
+    assert bridge._status_payload()["home_preset"] == "right_home"
+    assert "右侧 Home" in bridge._arm_message
+
+
+def test_go_home_missing_preset_rejected(bridge):
+    _feed(bridge)
+    bridge._pose_file.write_text(
+        "home_poses_deg:\n  left_home:\n    left: [0,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n"
+    )
+    resp = _go_home(bridge, "right_home")
+    assert not resp.success and "配置" in resp.message
