@@ -40,11 +40,11 @@ def test_load_preset(tmp_path):
     path = tmp_path / "h.yaml"
     path.write_text(
         "home_poses_deg:\n"
-        "  left_home:\n    left: [90,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n"
-        "  right_home:\n    left: [0,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,45]\n"
+        "  left_load:\n    left: [90,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,0]\n"
+        "  right_unload:\n    left: [0,0,0,0,0,0,0]\n    right: [0,0,0,0,0,0,45]\n"
     )
-    assert load_home_pose(str(path), "left_home")["left"][0] == pytest.approx(math.pi / 2)
-    assert load_home_pose(str(path), "right_home")["right"][6] == pytest.approx(math.pi / 4)
+    assert load_home_pose(str(path), "left_load")["left"][0] == pytest.approx(math.pi / 2)
+    assert load_home_pose(str(path), "right_unload")["right"][6] == pytest.approx(math.pi / 4)
     with pytest.raises(ValueError):
         load_home_pose(str(path), "nope")
 
@@ -53,7 +53,7 @@ def test_shipped_presets_valid():
     import pathlib
 
     cfg = pathlib.Path(__file__).resolve().parents[1] / "config" / "home_pose.yaml"
-    for preset in ("left_home", "right_home"):
+    for preset in ("left_load", "left_unload", "right_load", "right_unload"):
         pose = load_home_pose(str(cfg), preset)
         assert len(pose["left"]) == len(pose["right"]) == 7
 

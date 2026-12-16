@@ -80,10 +80,12 @@ PHASE_DONE = "done"
 PHASE_FAILED = "failed"
 _STREAM_BLOCKED = frozenset({PHASE_SWITCHING, PHASE_DRAG, PHASE_HOMING})
 
-# Home presets in config/home_pose.yaml -> (service name, UI label).
+# Home presets in config/home_pose.yaml (station x job) -> (service name, UI label).
 HOME_PRESETS: dict[str, tuple[str, str]] = {
-    "left_home": ("/follower/go_home_left", "左侧 Home"),
-    "right_home": ("/follower/go_home_right", "右侧 Home"),
+    "left_load": ("/follower/go_home_left_load", "左侧 · 上料 Home"),
+    "left_unload": ("/follower/go_home_left_unload", "左侧 · 下料 Home"),
+    "right_load": ("/follower/go_home_right_load", "右侧 · 上料 Home"),
+    "right_unload": ("/follower/go_home_right_unload", "右侧 · 下料 Home"),
 }
 FEEDBACK_FRESH_S = 0.5
 STREAM_ACTIVE_S = 0.5
@@ -700,7 +702,7 @@ class WbcRobotBridge(Node):
         response.message = "drag enter requested" if request.data else "drag exit requested"
         return response
 
-    def _handle_go_home(self, request, response, preset: str = "left_home"):  # noqa: ARG002
+    def _handle_go_home(self, request, response, preset: str = "left_load"):  # noqa: ARG002
         label = HOME_PRESETS[preset][1]
         with self._arm_lock:
             err = self._precheck_arm_task()
