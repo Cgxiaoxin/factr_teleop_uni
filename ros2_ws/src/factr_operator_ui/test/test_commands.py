@@ -21,7 +21,8 @@ def test_allowed_ops_exact_set():
             "stop_motion",
             "drag_start",
             "drag_stop",
-            "go_home",
+            "go_home_left",
+            "go_home_right",
             "leader_left_off",
             "leader_left_on",
             "leader_right_off",
@@ -289,23 +290,25 @@ def _arm_ok(op, teleop_state=None, phase=None, session=None):
 
 def test_go_home_and_drag_allowed_before_sync():
     for state in (None, "IDLE"):
-        assert _arm_ok("go_home", state)[0]
+        assert _arm_ok("go_home_left", state)[0]
+        assert _arm_ok("go_home_right", state)[0]
         assert _arm_ok("drag_start", state)[0]
-    assert _arm_ok("go_home", None, "done")[0]
-    assert _arm_ok("go_home", None, "failed")[0]
-    assert _arm_ok("go_home", None, "drag")[0]  # auto-exits drag first
+    for op in ("go_home_left", "go_home_right"):
+        assert _arm_ok(op, None, "done")[0]
+        assert _arm_ok(op, None, "failed")[0]
+        assert _arm_ok(op, None, "drag")[0]  # auto-exits drag first
 
 
 def test_arm_ops_blocked_once_teleop_started():
     for state in ("TELEOP_SYNCING", "SYNCED", "TELEOP"):
-        for op in ("go_home", "drag_start", "drag_stop"):
+        for op in ("go_home_left", "go_home_right", "drag_start", "drag_stop"):
             ok, reason = _arm_ok(op, state)
             assert not ok and "停止遥操" in reason
 
 
 def test_arm_ops_blocked_while_busy():
     for phase in ("switching", "homing"):
-        for op in ("go_home", "drag_start", "drag_stop"):
+        for op in ("go_home_left", "go_home_right", "drag_start", "drag_stop"):
             assert not _arm_ok(op, None, phase)[0]
 
 
@@ -321,11 +324,11 @@ def test_arm_ops_rejected_in_dagger_mode():
     s.begin_start("thor", UiMode.dagger)
     s.precheck_ok()
     s.mark_ready()
-    assert not _arm_ok("go_home", None, session=s)[0]
+    assert not _arm_ok("go_home_left", None, session=s)[0]
 
 
 def test_arm_ops_need_ready_session():
-    ok, _ = _arm_ok("go_home", None, session=SessionLogic())
+    ok, _ = _arm_ok("go_home_left", None, session=SessionLogic())
     assert not ok
 
 

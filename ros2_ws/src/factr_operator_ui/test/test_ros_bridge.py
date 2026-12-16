@@ -348,8 +348,10 @@ def test_dispatch_plan_drag_and_home():
         "setbool", "/follower/drag", "true")
     assert dispatch_plan("drag_stop", UiMode.teleop_record) == (
         "setbool", "/follower/drag", "false")
-    assert dispatch_plan("go_home", UiMode.teleop_record) == (
-        "trigger", "/follower/go_home", "")
+    assert dispatch_plan("go_home_left", UiMode.teleop_record) == (
+        "trigger", "/follower/go_home_left", "")
+    assert dispatch_plan("go_home_right", UiMode.teleop_record) == (
+        "trigger", "/follower/go_home_right", "")
 
 
 def test_dispatch_drag_calls_setbool_with_value():
@@ -369,8 +371,12 @@ def test_dispatch_go_home_uses_trigger():
     calls = []
     bridge._call_trigger = lambda svc, op: calls.append((svc, op)) or (True, "")
 
-    assert bridge.dispatch("go_home") == (True, "")
-    assert calls == [("/follower/go_home", "go_home")]
+    assert bridge.dispatch("go_home_left") == (True, "")
+    assert bridge.dispatch("go_home_right") == (True, "")
+    assert calls == [
+        ("/follower/go_home_left", "go_home_left"),
+        ("/follower/go_home_right", "go_home_right"),
+    ]
 
 
 def test_ingest_handback_status_updates_mailbox():

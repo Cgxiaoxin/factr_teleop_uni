@@ -22,7 +22,8 @@ ALLOWED_OPS: frozenset[str] = frozenset(
         "stop_motion",
         "drag_start",
         "drag_stop",
-        "go_home",
+        "go_home_left",
+        "go_home_right",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",
@@ -30,7 +31,7 @@ ALLOWED_OPS: frozenset[str] = frozenset(
     }
 )
 
-_ARM_OPS = frozenset({"drag_start", "drag_stop", "go_home"})
+_ARM_OPS = frozenset({"drag_start", "drag_stop", "go_home_left", "go_home_right"})
 _TELEOP_ACTIVE = ("TELEOP_SYNCING", "SYNCED", "TELEOP")
 _ARM_BUSY_PHASES = ("switching", "homing")
 
@@ -52,7 +53,8 @@ _TELEOP_OPS = frozenset(
         "align_cancel",
         "drag_start",
         "drag_stop",
-        "go_home",
+        "go_home_left",
+        "go_home_right",
         "leader_left_off",
         "leader_left_on",
         "leader_right_off",
