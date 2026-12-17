@@ -1,4 +1,4 @@
-# Device A + WBC on Thor. Identity sync preserves the original M6 workflow.
+# Thor + WBC on Thor. Identity sync preserves the original M6 workflow.
 # Command mapping (bridge) and synchronization (leader) are distinct.
 wbc_robot_bridge:
   ros__parameters:

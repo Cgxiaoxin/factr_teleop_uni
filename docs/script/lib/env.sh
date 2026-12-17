@@ -57,7 +57,7 @@ factr_apply_profile
 
 # Local teleop / dagger leaders
 export SIDE="${SIDE:-dual}"
-export LEADER_DEVICE="${LEADER_DEVICE:-device_b}"
+export LEADER_DEVICE="${LEADER_DEVICE:-orin}"
 export CONNECT_ON_STARTUP="${CONNECT_ON_STARTUP:-true}"
 export SYNC_DIAGNOSTICS="${SYNC_DIAGNOSTICS:-true}"
 export ENABLE_GRIPPER="${ENABLE_GRIPPER:-true}"

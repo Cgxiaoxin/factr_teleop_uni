@@ -162,8 +162,8 @@ def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
             "leader_device",
-            default_value="device_a",
-            choices=["device_a", "device_b"],
+            default_value="thor",
+            choices=["thor", "orin"],
             description="Physical FACTR leader device",
         ),
         DeclareLaunchArgument(
@@ -191,7 +191,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             "pairing_config",
             default_value="",
-            description="Mapping override; empty selects device_a/b_wbc_thor.yaml",
+            description="Mapping override; empty selects thor/b_wbc_thor.yaml",
         ),
         DeclareLaunchArgument("left_config", default_value=""),
         DeclareLaunchArgument("right_config", default_value=""),

@@ -58,7 +58,7 @@ def _setup(context, *args, **kwargs):
 
     bringup_share = Path(get_package_share_directory("teleop_bringup"))
     bridge_share = Path(get_package_share_directory("wbc_robot_bridge"))
-    device = arg("leader_device") or "device_a"
+    device = arg("leader_device") or "thor"
     pairing = Path(
         arg("pairing_config")
         or bringup_share / "config/factr_wbc" / f"{device}_wbc_{robot_profile}.yaml"
@@ -152,7 +152,7 @@ def generate_launch_description():
         _dds_profile_actions()
         + [
             DeclareLaunchArgument("robot_profile", default_value=_default_robot_profile()),
-            DeclareLaunchArgument("leader_device", default_value="device_a"),
+            DeclareLaunchArgument("leader_device", default_value="thor"),
             DeclareLaunchArgument("pairing_config", default_value=""),
             DeclareLaunchArgument(
                 "inference_endpoint", default_value=_default_inference_endpoint()

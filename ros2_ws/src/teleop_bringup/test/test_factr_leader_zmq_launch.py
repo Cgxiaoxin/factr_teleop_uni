@@ -38,7 +38,7 @@ def expand(monkeypatch, **overrides):
     context = LaunchContext()
     context.launch_configurations.update(
         {
-            "leader_device": "device_a",
+            "leader_device": "thor",
             "side": "dual",
             "thor_zmq": "tcp://127.0.0.1:5600",
             "pairing_config": "",

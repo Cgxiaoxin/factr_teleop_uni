@@ -7,14 +7,14 @@ dynamixel:
   joint_offsets: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
   joint_signs: [1, -1, 1, -1, 1, -1, -1, -1]
 controller:
-  frequency: 250
+  frequency: 125
   joint_gravity_comp:
     enable: true
     dynamics:
       leader_urdf_package: factr_leader_description
       leader_urdf: urdf/m6right_isomorphism.urdf
     mode: position_only
-    gain: [0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0]
+    gain: [0.2, 0.2, 0.5, 0.5, 0.5, 0.5, 0.5]
   static_friction_comp:
     enable: true
     enable_speed: 0.05
@@ -42,19 +42,19 @@ controller:
   sync_hold_control:
     ruckig:
       gravity_comp_gain: [0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0]
-      kp: [0.75, 0.9, 0.8, 0.5, 0.35, 0.5, 0.8, 0.35]
-      kd: [0.12, 0.12, 0.05, 0.08, 0.05, 0.08, 0.05, 0.05]
+      kp: [0.5, 0.6, 0.8, 0.5, 0.35, 0.35, 0.35, 0.35]
+      kd: [0.08, 0.08, 0.05, 0.08, 0.05, 0.05, 0.05, 0.05]
       max_velocity: [0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8]
       max_acceleration: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
       max_jerk: [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0]
       trajectory_timeout: 30.0
     hold:
       gravity_comp_gain: [0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0]
-      kp: [0.5, 0.6, 0.8, 0.8, 0.35, 0.5, 0.5, 0.35]
-      kd: [0.08, 0.15, 0.05, 0.08, 0.05, 0.05, 0.05, 0.05]
+      kp: [0.5, 0.6, 0.8, 0.8, 0.35, 0.5, 0.35, 0.35]
+      kd: [0.15, 0.15, 0.05, 0.08, 0.05, 0.05, 0.05, 0.05]
       ki: [0.05, 0.1, 0.6, 0.15, 0.15, 0.15, 0.15, 0.15]
-      i_max: [4.5, 1.25, 0.25, 0.8, 0.1, 0.1, 0.3, 0.1]
-      i_thresh: [0.5, 1.0, 0.25, 0.25, 0.15, 0.15, 0.3, 0.15]
+      i_max: [4.5, 1.25, 0.25, 0.8, 0.1, 0.1, 0.1, 0.1]
+      i_thresh: [0.5, 1.0, 0.25, 0.25, 0.15, 0.15, 0.15, 0.15]
       sync_position_tolerance: [0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.08]
       sync_velocity_tolerance: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
       settle_duration: 0.25

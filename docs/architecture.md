@@ -26,18 +26,18 @@
 follower[i] = signs[i] × leader[order[i]] + offsets[i]
 ```
 
-主臂同步调用这个关系的逆变换。现有 Device A＋Thor、Device B＋Orin 组合显式使用恒等同步，保持旧流程。特别是 Device B＋Orin 的相对命令腕部反向，不自动当作绝对标定用于同步。新组合需要重新标定并验证。
+主臂同步调用这个关系的逆变换。现有 Thor＋Thor、Orin＋Orin 组合显式使用恒等同步，保持旧流程。特别是 Orin＋Orin 的相对命令腕部反向，不自动当作绝对标定用于同步。新组合需要重新标定并验证。
 
 ## 配置归属
 
 | 位置 | 内容 |
 |---|---|
-| `factr_leader/config/{device_a,device_b}` | 按实物主手分组的舵机、串口、主臂模型、补偿、主臂限位、轨迹及反馈超时 |
+| `factr_leader/config/{thor,orin}` | 按实物主手分组的舵机、串口、主臂模型、补偿、主臂限位、轨迹及反馈超时 |
 | `wbc_robot_bridge/config` | WBC 模式、超时、夹爪阈值、默认关节限位 |
 | `teleop_bringup/config/factr_wbc` | 主从顺序、方向、偏移与同步标定 |
 | `teleop_bringup/config/fastrtps_teleop.xml` | 整套系统使用的 DDS 配置，尊重已设置的环境变量 |
 
-主臂单独启动和组合启动均使用 `leader_device=device_a|device_b` 选择实物主手，默认 Device A。
+主臂单独启动和组合启动均使用 `leader_device=thor|orin` 选择实物主手，默认 Thor。
 
 主臂文件覆盖参数为 `left_config/right_config`。组合映射优先使用显式 `pairing_config`，否则读取 `teleop_bringup/config/factr_wbc/{leader_device}_wbc_thor.yaml`。缺少文件时在启动节点前报错。
 
@@ -117,10 +117,10 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
     │   │   │   │   └── torque_monitor.py   # 力矩诊断显示
     │   │   │   ├── config/
     │   │   │   │   ├── README.md
-    │   │   │   │   ├── device_a/           # 实物主手 A
+    │   │   │   │   ├── thor/           # 实物主手 A
     │   │   │   │   │   ├── grav_comp_m6_left.yaml
     │   │   │   │   │   └── grav_comp_m6_right.yaml
-    │   │   │   │   └── device_b/           # 实物主手 B
+    │   │   │   │   └── orin/           # 实物主手 B
     │   │   │   │       ├── grav_comp_m6_left.yaml
     │   │   │   │       └── grav_comp_m6_right.yaml
     │   │   │   ├── launch/                # 单臂、双臂及受限调试启动
@@ -160,15 +160,15 @@ follower[i] = signs[i] × leader[order[i]] + offsets[i]
     │       ├── config/
     │       │   ├── fastrtps_teleop.xml      # 共用 DDS 配置
     │       │   └── factr_wbc/
-    │       │       ├── device_a_wbc_thor.yaml
-    │       │       └── device_b_wbc_thor.yaml
+    │       │       ├── thor_wbc_thor.yaml
+    │       │       └── orin_wbc_thor.yaml
     │       └── test/
     ├── build/                             # 构建生成，不提交 Git
     ├── install/                           # 构建生成，不提交 Git
     └── log/                               # 构建或测试生成，不提交 Git
 ```
 
-主臂参数按实物设备保存，从臂参数按从臂配置保存，两者之间的映射按具体组合保存。例如，`device_a_skye_thor.yaml` 只定义主手 A 与 Thor 从臂配置之间的对应关系，不重复存储整套主臂补偿或从臂通信参数。
+主臂参数按实物设备保存，从臂参数按从臂配置保存，两者之间的映射按具体组合保存。例如，`thor_skye_thor.yaml` 只定义主手 A 与 Thor 从臂配置之间的对应关系，不重复存储整套主臂补偿或从臂通信参数。
 
 ## 后续扩展位置
 
@@ -220,4 +220,4 @@ ros2_ws/src/
 4. 迁入必要的天机驱动，提取映射算法，建立组合配置与启动入口。
 5. 完成构建、相关测试、文档与首次本地提交。
 
-迁移后的配置又按实物主手 `device_a/device_b` 与从臂 `thor/orin` 分别整理，本文目录树反映这一当前结构。详细迁移范围及验证结果见[迁移与验证记录](design/validation.md)，后续接入方法见[新增机器人说明](robot_adaptation.md)。软件验证不代表已完成千寻、珞石适配或真机验收。
+迁移后的配置又按实物主手 `thor/orin` 与从臂 `thor/orin` 分别整理，本文目录树反映这一当前结构。详细迁移范围及验证结果见[迁移与验证记录](design/validation.md)，后续接入方法见[新增机器人说明](robot_adaptation.md)。软件验证不代表已完成千寻、珞石适配或真机验收。

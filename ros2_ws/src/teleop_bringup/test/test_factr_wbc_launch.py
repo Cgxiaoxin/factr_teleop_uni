@@ -34,7 +34,7 @@ def expand(monkeypatch, **overrides):
     context = LaunchContext()
     context.launch_configurations.update(
         {
-            "leader_device": "device_a",
+            "leader_device": "thor",
             "side": "dual",
             "connect_on_startup": "false",
             "servoing_mode": "impedance",
@@ -69,9 +69,9 @@ def test_wbc_composition_node_count(monkeypatch, side, count):
     assert all(n.node_package == "factr_leader" for n in nodes[1:])
 
 
-def test_default_pairing_device_a(monkeypatch):
-    context, nodes = expand(monkeypatch, leader_device="device_a")
-    pairing = PACKAGE / "config/factr_wbc/device_a_wbc_thor.yaml"
+def test_default_pairing_thor(monkeypatch):
+    context, nodes = expand(monkeypatch, leader_device="thor")
+    pairing = PACKAGE / "config/factr_wbc/thor_wbc_thor.yaml"
     assert pairing.is_file()
     for node in nodes:
         node._perform_substitutions(context)

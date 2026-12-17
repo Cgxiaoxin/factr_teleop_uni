@@ -239,7 +239,7 @@ def missing_topics(available: set[str], required: list[str]) -> list[str]:
 
 Reuse pairing path from teleop_bringup:
 
-`teleop_bringup/share/.../config/factr_wbc/device_a_wbc_thor.yaml` (same as `factr_wbc.launch.py`)
+`teleop_bringup/share/.../config/factr_wbc/thor_wbc_thor.yaml` (same as `factr_wbc.launch.py`)
 
 - [ ] **Step 1: Write launch file**
 

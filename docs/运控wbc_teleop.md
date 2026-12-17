@@ -1,4 +1,4 @@
-# 运控 WBC 真机遥操作启动步骤（Device A + Thor）
+# 运控 WBC 真机遥操作启动步骤（Thor + Thor）
 
 面向当前分支 `factr_teleop_gento`：**主臂 PC 上的 FACTR + `wbc_robot_bridge`，从臂由 Thor 上 WBC PNC（C++ `control_node`）控制**。  
 不启动进程内 Gento SDK。可选 HITL DAgger 不在本清单默认路径内；见 [Dagger/运控wbc_hitl.md](Dagger/运控wbc_hitl.md)（`hitl_enable:=true`）。
@@ -40,7 +40,7 @@ source /opt/ros/humble/setup.bash
 source ./ros2_ws/install/setup.bash
 ```
 
-- 主臂串口在 `factr_leader/config/device_a/`（或 `device_b`）里已正确
+- 主臂串口在 `factr_leader/config/thor/`（或 `orin`）里已正确
 - 能 SSH 到 Thor：`ssh user@6.6.7.101`（启动默认会对时）
 
 若 Thor 的 `sudo` 需要密码，先导出（仅当前终端）：
@@ -89,7 +89,7 @@ export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 如需要
 export SIDE=dual
 
 ros2 launch teleop_bringup factr_wbc.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=$SIDE \
   connect_on_startup:=true \
   sync_diagnostics:=true
@@ -162,7 +162,7 @@ export SIDE=dual
 export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 如需要
 
 ros2 launch teleop_bringup factr_wbc.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=dual \
   connect_on_startup:=true \
   sync_diagnostics:=true

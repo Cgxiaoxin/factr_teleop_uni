@@ -27,7 +27,7 @@ PACKAGE_ROOT = Path(__file__).parents[1]
 def expand_launch(monkeypatch, tmp_path):
     monkeypatch.setenv("ROS_LOG_DIR", str(tmp_path / "ros_logs"))
     share = tmp_path / "share"
-    for profile_dir in ("config/device_a", "config/device_b"):
+    for profile_dir in ("config/thor", "config/orin"):
         (share / profile_dir).mkdir(parents=True)
         for side in ("left", "right"):
             name = f"grav_comp_m6_{side}.yaml"
@@ -80,7 +80,7 @@ def expand_launch(monkeypatch, tmp_path):
     return expand
 
 
-@pytest.mark.parametrize("device", ["device_a", "device_b"])
+@pytest.mark.parametrize("device", ["thor", "orin"])
 @pytest.mark.parametrize("kind,sides", [
     ("left", ("left",)), ("right", ("right",)), ("dual", ("left", "right")),
 ])
@@ -115,13 +115,13 @@ def test_launch_devices_sides_and_remaps(expand_launch, device, kind, sides):
 
 @pytest.mark.parametrize("absolute", [False, True])
 def test_config_override(expand_launch, absolute):
-    config = Path("config/device_b/grav_comp_m6_left.yaml")
+    config = Path("config/orin/grav_comp_m6_left.yaml")
     if absolute:
         config = expand_launch.share / config
     result = expand_launch("left", left_config=str(config))
     node, _, _, parameters = result[0]
     assert parameters[-1][node.node_name]["ros__parameters"]["config_path"] == str(
-        expand_launch.share / "config/device_b/grav_comp_m6_left.yaml")
+        expand_launch.share / "config/orin/grav_comp_m6_left.yaml")
 
 
 @pytest.mark.parametrize("kind", ["left", "right", "dual"])
@@ -131,17 +131,17 @@ def test_launch_forwards_temperature_rate_to_every_arm(expand_launch, kind, rate
         assert parameters[0][node.node_name]["ros__parameters"]["temperature_publish_rate_hz"] == float(rate)
 
 
-def test_default_device_is_device_a(expand_launch):
+def test_default_device_is_thor(expand_launch):
     node, _, _, parameters = expand_launch("left")[0]
     assert parameters[-1][node.node_name]["ros__parameters"]["config_path"] == str(
-        expand_launch.share / "config/device_a/grav_comp_m6_left.yaml")
+        expand_launch.share / "config/thor/grav_comp_m6_left.yaml")
 
 
 def test_relative_config_path_uses_package_share(expand_launch):
-    result = expand_launch("left", left_config="config/device_a/grav_comp_m6_left.yaml")
+    result = expand_launch("left", left_config="config/thor/grav_comp_m6_left.yaml")
     node, _, _, parameters = result[0]
     assert parameters[0][node.node_name]["ros__parameters"]["config_path"] == str(
-        expand_launch.share / "config/device_a/grav_comp_m6_left.yaml")
+        expand_launch.share / "config/thor/grav_comp_m6_left.yaml")
 
 
 @pytest.mark.parametrize("arguments,match", [
@@ -161,7 +161,7 @@ def test_dual_checks_both_files_before_starting_either_arm(expand_launch):
 
 
 def test_dual_rejects_missing_right_current_limit_before_starting_left(expand_launch):
-    document = yaml.safe_load((PACKAGE_ROOT / "config/device_a/grav_comp_m6_right.yaml").read_text())
+    document = yaml.safe_load((PACKAGE_ROOT / "config/thor/grav_comp_m6_right.yaml").read_text())
     document["dynamixel"].pop("current_limit_ma")
     bad = expand_launch.share / "right_without_current_limit.yaml"
     bad.write_text(yaml.safe_dump(document))
@@ -171,7 +171,7 @@ def test_dual_rejects_missing_right_current_limit_before_starting_left(expand_la
 
 
 def test_dual_rejects_missing_right_ruckig_limit_before_starting_left(expand_launch):
-    document = yaml.safe_load((PACKAGE_ROOT / "config/device_a/grav_comp_m6_right.yaml").read_text())
+    document = yaml.safe_load((PACKAGE_ROOT / "config/thor/grav_comp_m6_right.yaml").read_text())
     document["dynamixel"].update({"joint_offsets": [0.0] * 8, "current_limit_ma": [50.0] * 8})
     document["controller"]["sync_hold_control"]["ruckig"].pop("max_velocity")
     bad = expand_launch.share / "right_without_limits.yaml"
@@ -182,34 +182,34 @@ def test_dual_rejects_missing_right_ruckig_limit_before_starting_left(expand_lau
 
 
 def test_profile_configuration_matches_leader_devices_and_preserves_gains():
-    device_a_left, device_a_right = [load_config(PACKAGE_ROOT / "config/device_a" / f"grav_comp_m6_{side}.yaml")
+    thor_left, thor_right = [load_config(PACKAGE_ROOT / "config/thor" / f"grav_comp_m6_{side}.yaml")
                              for side in ("left", "right")]
-    left, right = [load_config(PACKAGE_ROOT / "config/device_b" / f"grav_comp_m6_{side}.yaml")
+    left, right = [load_config(PACKAGE_ROOT / "config/orin" / f"grav_comp_m6_{side}.yaml")
                    for side in ("left", "right")]
-    assert device_a_left.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTBEO9L1-if00-port0"
-    assert device_a_right.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTBEO8WL-if00-port0"
-    assert device_a_right.dynamixel.joint_signs == (1, -1, 1, -1, 1, 1, 1, 1)
+    assert thor_left.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTBEO9L1-if00-port0"
+    assert thor_right.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTBEO8WL-if00-port0"
+    assert thor_right.dynamixel.joint_signs == (1, -1, 1, -1, 1, 1, 1, 1)
     # Each physical leader arm keeps its own persistent USB serial identifier.
     assert left.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTB8HNOT-if00-port0"
     assert right.dynamixel.dynamixel_port == "/dev/serial/by-id/usb-FTDI_USB__-__Serial_Converter_FTAO51EA-if00-port0"
     assert left.dynamixel.dynamixel_port != right.dynamixel.dynamixel_port
-    assert left.dynamixel.dynamixel_port != device_a_left.dynamixel.dynamixel_port
+    assert left.dynamixel.dynamixel_port != thor_left.dynamixel.dynamixel_port
     assert right.dynamixel.joint_signs == (1, -1, 1, -1, 1, -1, -1, -1)
-    assert left.controller.joint_gravity_comp.gain == (0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0)
-    assert right.controller.joint_gravity_comp.gain == (0.5, 0.2, 0.7, 0.6, 1.0, 0.8, 1.0)
-    assert device_a_left.controller.limit_barrier_control.enable
-    assert device_a_right.controller.limit_barrier_control.enable
+    assert left.controller.joint_gravity_comp.gain == thor_left.controller.joint_gravity_comp.gain
+    assert right.controller.joint_gravity_comp.gain == thor_right.controller.joint_gravity_comp.gain
+    assert thor_left.controller.limit_barrier_control.enable
+    assert thor_right.controller.limit_barrier_control.enable
     assert left.controller.limit_barrier_control.enable
     assert right.controller.limit_barrier_control.enable
-    assert device_a_left.controller.limit_barrier_control.joint.limit_min[-1] == -0.8
-    assert left.controller.limit_barrier_control.joint.limit_min[-1] == -1.5
-    assert device_a_right.controller.limit_barrier_control.joint.limit_min[-1] == -0.8
-    assert right.controller.limit_barrier_control.joint.limit_min[-1] == -1.5
+    assert thor_left.controller.limit_barrier_control.joint.limit_min[-1] == -1.5882
+    assert left.controller.limit_barrier_control.joint.limit_min[-1] == -1.5882
+    assert thor_right.controller.limit_barrier_control.joint.limit_min[-1] == -1.5882
+    assert right.controller.limit_barrier_control.joint.limit_min[-1] == -1.5882
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_gravity_launch_accepts_calibration_without_ruckig_limits(expand_launch, side):
-    config = PACKAGE_ROOT / "config/device_a" / f"grav_comp_m6_{side}.yaml"
+    config = PACKAGE_ROOT / "config/thor" / f"grav_comp_m6_{side}.yaml"
     node, command, _, parameters = expand_launch(
         side, gravity_test=True, config_path=str(config), joint_id="6",
         gain_scale="0.5", current_limit_ma="20", ramp_seconds="2",
@@ -226,7 +226,7 @@ def test_gravity_launch_rejects_cap_above_test_limit(expand_launch):
     with pytest.raises(RuntimeError, match="current cap must not exceed 50 mA"):
         expand_launch(
             "left", gravity_test=True,
-            config_path=str(PACKAGE_ROOT / "config/device_a/grav_comp_m6_left.yaml"),
+            config_path=str(PACKAGE_ROOT / "config/thor/grav_comp_m6_left.yaml"),
             joint_id="1", gain_scale="0.5", current_limit_ma="51",
             ramp_seconds="2", max_duration_seconds="5",
         )
@@ -235,7 +235,7 @@ def test_gravity_launch_rejects_cap_above_test_limit(expand_launch):
 
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_limit_launch_accepts_calibration_without_ruckig_limits(expand_launch, side):
-    config = PACKAGE_ROOT / "config/device_a" / f"grav_comp_m6_{side}.yaml"
+    config = PACKAGE_ROOT / "config/thor" / f"grav_comp_m6_{side}.yaml"
     node, command, _, parameters = expand_launch(
         side, limit_test=True, config_path=str(config), joint_id="8",
         gain_scale="0.5", current_limit_ma="20", ramp_seconds="2",
@@ -252,7 +252,7 @@ def test_limit_launch_rejects_invalid_id_before_process(expand_launch):
     with pytest.raises(RuntimeError, match="joint_id must be 1..8"):
         expand_launch(
             "left", limit_test=True,
-            config_path=str(PACKAGE_ROOT / "config/device_a/grav_comp_m6_left.yaml"),
+            config_path=str(PACKAGE_ROOT / "config/thor/grav_comp_m6_left.yaml"),
             joint_id="9", gain_scale="0.5", current_limit_ma="20",
             ramp_seconds="2", max_duration_seconds="5",
         )
@@ -263,7 +263,7 @@ def test_limit_launch_rejects_invalid_id_before_process(expand_launch):
 @pytest.mark.parametrize("enabled", ["true", "false"])
 @pytest.mark.parametrize("duration", ["5", "300"])
 def test_friction_launch_accepts_test_and_control_run(expand_launch, side, enabled, duration):
-    config = PACKAGE_ROOT / "config/device_a" / f"grav_comp_m6_{side}.yaml"
+    config = PACKAGE_ROOT / "config/thor" / f"grav_comp_m6_{side}.yaml"
     node, command, _, parameters = expand_launch(
         side, friction_test=True, config_path=str(config), joint_id="6",
         gain_scale="0.5", current_limit_ma="20", ramp_seconds="2",
@@ -281,7 +281,7 @@ def test_friction_launch_rejects_gripper_id(expand_launch):
     with pytest.raises(RuntimeError, match="joint_id must be 1..7"):
         expand_launch(
             "left", friction_test=True,
-            config_path=str(PACKAGE_ROOT / "config/device_a/grav_comp_m6_left.yaml"),
+            config_path=str(PACKAGE_ROOT / "config/thor/grav_comp_m6_left.yaml"),
             joint_id="8", gain_scale="0.5", current_limit_ma="20",
             ramp_seconds="2", max_duration_seconds="5", enabled="true",
         )

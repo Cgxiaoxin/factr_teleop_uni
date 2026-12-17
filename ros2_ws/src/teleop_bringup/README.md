@@ -2,7 +2,7 @@
 
 `factr_wbc.launch.py` composes the FACTR leader with `wbc_robot_bridge`.
 Pairing YAML under `config/factr_wbc/` owns command mapping and synchronization
-calibration (`leader_device=device_a|device_b`). Missing pairing fails before
+calibration (`leader_device=thor|orin`). Missing pairing fails before
 any nodes start.
 
 By default `sync_remote_clock:=true` SSHes to `remote_clock_host` (Thor) and

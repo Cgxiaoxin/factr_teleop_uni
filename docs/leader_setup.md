@@ -6,13 +6,13 @@
 
 硬件沿用原 M6 主臂：ID 1–7 为臂关节，ID 8 为夹爪；Dynamixel 总线、型号、方向、偏移、限位和补偿值均在主臂 YAML 中。
 
-主臂配置按实物设备放在 `factr_leader/config/device_a/` 和 `device_b/`，每套各含左右臂 YAML。Device A 常搭配 Thor 控制器，Device B 常搭配 Orin 控制器；这些搭配不限制主手设备的选择。
+主臂配置按实物设备放在 `factr_leader/config/thor/` 和 `orin/`，每套各含左右臂 YAML。`thor/` 对应原 Device A（常搭配 Thor 控制器），`orin/` 对应原 Device B（常搭配 Orin 控制器）；这些搭配不限制主手设备的选择。
 
 每份设备 YAML 已包含实机的完整 `/dev/serial/by-id/` 串口路径和控制参数，随 Git 维护。选择 `leader_device` 即可加载对应左右串口，无需额外的本地副本。更换 USB 转串口适配器时，更新对应 `dynamixel_port`。不要将同一设备的调试增益、电流上限和零位直接套用到另一台主臂。
 
 组合映射在 `teleop_bringup/config/factr_wbc/{device}_wbc_thor.yaml`；可用 `pairing_config` 覆盖。从臂状态超时见各侧 `grav_comp_m6_*.yaml` 的 `runtime.state_timeout`（当前约 1.5s）。
 
-主臂夹爪限位在 YAML `controller.limit_barrier_control.gripper.limit_min/max`（例如 Device A left：`[-0.0175, 0.52517]`）。同步前夹爪读数必须落在此区间，否则 `sync_preflight` 报 `gripper(ID8) ... outside configured safe bounds`——这是**主臂 Dynamixel**，不是从臂 Robotiq。
+主臂夹爪限位在 YAML `controller.limit_barrier_control.gripper.limit_min/max`（例如 Thor left：`[-0.0175, 0.52517]`）。同步前夹爪读数必须落在此区间，否则 `sync_preflight` 报 `gripper(ID8) ... outside configured safe bounds`——这是**主臂 Dynamixel**，不是从臂 Robotiq。
 
 ## 检查和标定
 
@@ -28,7 +28,7 @@
 
 ```bash
 ros2 launch factr_leader start_teleop_m6_left.launch.py \
-  leader_device:=device_a
+  leader_device:=thor
 ```
 
 临时调试时，仍可通过 `left_config:=/absolute/path/left.local.yaml` 或 `right_config` 覆盖对应侧的设备配置；`*.local.yaml` 被 Git 忽略。

@@ -84,7 +84,7 @@ export SIDE=dual   # 或 left / right
 export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 若 clock-sync 需要
 
 ros2 launch teleop_bringup factr_wbc.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=$SIDE \
   connect_on_startup:=true \
   sync_diagnostics:=true \

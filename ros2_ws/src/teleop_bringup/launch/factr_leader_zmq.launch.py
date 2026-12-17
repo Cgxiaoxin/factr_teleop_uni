@@ -183,8 +183,8 @@ def generate_launch_description():
         [
             DeclareLaunchArgument(
                 "leader_device",
-                default_value="device_a",
-                choices=["device_a", "device_b"],
+                default_value="thor",
+                choices=["thor", "orin"],
             ),
             DeclareLaunchArgument(
                 "side",

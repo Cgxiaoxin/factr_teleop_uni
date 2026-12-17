@@ -1,4 +1,4 @@
-# 双臂遥操速查（Device A + Thor）
+# 双臂遥操速查（Thor + Thor）
 
 完整说明（环境、对时、单臂、故障）见 [运控wbc_teleop.md](运控wbc_teleop.md)。  
 本文只保留**双臂**现场最短命令。
@@ -34,19 +34,22 @@ Thor bringup + 本机 launch（**不含** sync/teleop）见 [`docs/script/quick_
 TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
 # 或 UI：
 ./docs/script/start_operator_ui.sh
-# pkill 运控基座
+# pkill 运控基座（按机台选择 profile）
 ROBOT_PROFILE=thor ./docs/script/kill_remote_bringup.sh
+ROBOT_PROFILE=orin ./docs/script/kill_remote_bringup.sh
 ```
 
 结束遥操 / Ctrl+C **默认不杀**远端运控基座（保留唯一 bringup，下次 `/control/recover`）。  
-启动脚本会强制 singleton：发现多个 `robot_profile`/control 孤儿会先清再建一个，避免 191 被占死。  
+启动脚本会强制 singleton：发现多个 `robot_profile`/control 孤儿会先清再建一个，避免控制器被占死。  
 要释放控制器（换机台 / 长时间离开 / FAULT）：
 
 ```bash
-# 杀掉后台运控基座（释放 191）
+# 杀掉后台运控基座（Thor / Orin，按机台选择）
 ROBOT_PROFILE=thor ./docs/script/kill_remote_bringup.sh
+ROBOT_PROFILE=orin ./docs/script/kill_remote_bringup.sh
 # 或杀完再拉起 + recover
 ROBOT_PROFILE=thor ./docs/script/restart_remote_bringup.sh
+ROBOT_PROFILE=orin ./docs/script/restart_remote_bringup.sh
 # UI 顶栏：「重启运控基座」
 ```
 
@@ -59,7 +62,7 @@ export SIDE=dual
 export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 如需要
 
 ros2 launch teleop_bringup factr_wbc.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=dual \
   connect_on_startup:=true \
   sync_diagnostics:=true \
@@ -88,7 +91,7 @@ ros2 launch teleop_bringup factr_wbc.launch.py \
 
 ```bash
 ros2 launch teleop_bringup factr_wbc.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=dual \
   connect_on_startup:=false \
   sync_diagnostics:=true \

@@ -190,7 +190,7 @@ Example:
 
 ```bash
 ros2 launch teleop_bringup factr_leader_zmq.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=dual \
   thor_zmq:=tcp://6.6.7.101:5600
 ```

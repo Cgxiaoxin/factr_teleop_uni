@@ -75,7 +75,7 @@ def _launch_setup(context, *, sides):
 def leader_launch_description(sides):
     """Declare leader device and one validated configuration YAML per arm."""
     actions = [DeclareLaunchArgument(
-        "leader_device", default_value="device_a", choices=["device_a", "device_b"],
+        "leader_device", default_value="thor", choices=["thor", "orin"],
         description="Select the physical leader device and its hardware/control configuration",
     )]
     actions.append(DeclareLaunchArgument(

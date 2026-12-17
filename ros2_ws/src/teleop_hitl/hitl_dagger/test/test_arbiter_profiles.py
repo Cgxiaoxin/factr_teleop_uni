@@ -13,14 +13,14 @@ def _arm_signs(document, node_name, side):
     return document[node_name]["ros__parameters"][f"{side}_joint_signs"]
 
 
-def test_arbiter_thor_matches_device_a_wbc_pairing():
+def test_arbiter_thor_matches_thor_wbc_pairing():
     arbiter = yaml.safe_load(
         (HITL_ROOT / "config" / "profiles" / "thor.yaml").read_text(encoding="utf-8")
     )
     pairing = yaml.safe_load(
-        (PAIRING_ROOT / "device_a_wbc_thor.yaml").read_text(encoding="utf-8")
+        (PAIRING_ROOT / "thor_wbc_thor.yaml").read_text(encoding="utf-8")
     )
     for side in ("left", "right"):
         assert _arm_signs(arbiter, "control_arbiter", side) == _arm_signs(
             pairing, "wbc_robot_bridge", side
-        ), f"thor {side} joint_signs drifted from device_a_wbc_thor pairing"
+        ), f"thor {side} joint_signs drifted from thor_wbc_thor pairing"

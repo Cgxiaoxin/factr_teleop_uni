@@ -177,7 +177,7 @@ export SIDE=right
 # 不必设 ROS_DOMAIN_ID 去对齐 Thor（遥操走 ZMQ；PC launch 自用 Domain 20）
 
 ros2 launch teleop_bringup factr_leader_zmq.launch.py \
-  leader_device:=device_a \
+  leader_device:=thor \
   side:=$SIDE \
   thor_zmq:=tcp://6.6.7.101:5600
 # side:=right → 只起 factr_leader_right + zmq（只订/发右臂）

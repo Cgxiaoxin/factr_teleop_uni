@@ -62,7 +62,7 @@ colcon test-result --verbose
 - HITL DAgger：[启动](docs/Dagger/运控wbc_hitl.md) · [迁入状态](docs/design/dagger_port.md)
 - 设计类：[迁移验证](docs/design/validation.md)
 
-各主臂配置中的数值来自原设备调试；`factr_leader/config/device_a|device_b` 含实机串口。从臂由 Thor 上常驻 WBC C++ PNC（`pnc_gento_thor`）控制，本仓不再直连控制器 SDK。
+各主臂配置中的数值来自原设备调试；`factr_leader/config/thor|orin` 含实机串口。从臂由 Thor 上常驻 WBC C++ PNC（`pnc_gento_thor`）控制，本仓不再直连控制器 SDK。
 
 ## 来源和许可证
 

@@ -12,8 +12,8 @@ from factr_leader.config import ConfigError, TeleopConfig, load_config
 
 
 CONFIG_DIR = Path(__file__).parents[1] / "config"
-LEFT_CONFIG = CONFIG_DIR / "device_a" / "grav_comp_m6_left.yaml"
-RIGHT_CONFIG = CONFIG_DIR / "device_a" / "grav_comp_m6_right.yaml"
+LEFT_CONFIG = CONFIG_DIR / "thor" / "grav_comp_m6_left.yaml"
+RIGHT_CONFIG = CONFIG_DIR / "thor" / "grav_comp_m6_right.yaml"
 
 
 def _document(path=LEFT_CONFIG):
@@ -45,7 +45,7 @@ def _calibrated_document():
     return document
 
 
-def test_device_a_trial_config_and_explicit_calibration_load(tmp_path):
+def test_thor_trial_config_and_explicit_calibration_load(tmp_path):
     assert load_config(LEFT_CONFIG).dynamixel.joint_offsets == (0.0,) * 8
     assert load_config(LEFT_CONFIG).dynamixel.current_limit_ma == (
         500.0, 500.0, 450.0, 250.0, 180.0, 180.0, 180.0, 50.0)
@@ -57,7 +57,7 @@ def test_device_a_trial_config_and_explicit_calibration_load(tmp_path):
     config = load_config(_write(tmp_path, _calibrated_document()), require_runtime=True)
     assert config.dynamixel.joint_offsets == (0.0,) * 8
     assert config.dynamixel.current_limit_ma == (50.0,) * 8
-    assert config.runtime.state_timeout == 0.25
+    assert config.runtime.state_timeout == 1.5
     assert config.controller.sync_hold_control.ruckig.max_velocity == (0.5,) * 8
 
 
@@ -149,7 +149,7 @@ def test_left_and_right_configs_load_and_preserve_differences():
     assert left.controller.limit_barrier_control.gripper.gripper_setpoint == 0.5
 
 
-@pytest.mark.parametrize("profile,setpoint", [("device_a", 0.5), ("device_b", 0.5)])
+@pytest.mark.parametrize("profile,setpoint", [("thor", 0.5), ("orin", 0.5)])
 @pytest.mark.parametrize("side", ["left", "right"])
 def test_packaged_gripper_setpoint_location(profile, setpoint, side):
     path = CONFIG_DIR / profile / f"grav_comp_m6_{side}.yaml"

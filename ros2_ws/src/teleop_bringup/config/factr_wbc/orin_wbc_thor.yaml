@@ -1,4 +1,4 @@
-# Device B + WBC on Thor. Replace signs/offsets after calibration; identity is a starting point.
+# Orin + WBC on Thor. Replace signs/offsets after calibration; identity is a starting point.
 wbc_robot_bridge:
   ros__parameters:
     left_joint_order: [0, 1, 2, 3, 4, 5, 6]
