@@ -24,6 +24,7 @@ echo "   connect_on_startup=${CONNECT_ON_STARTUP} sync_diagnostics=${SYNC_DIAGNO
 exec ros2 launch teleop_bringup factr_wbc.launch.py \
   "leader_device:=${LEADER_DEVICE}" \
   "side:=${SIDE}" \
+  "remote_clock_host:=${REMOTE_SSH}" \
   "connect_on_startup:=${CONNECT_ON_STARTUP}" \
   "sync_diagnostics:=${SYNC_DIAGNOSTICS}" \
   "enable_gripper:=${ENABLE_GRIPPER}"
