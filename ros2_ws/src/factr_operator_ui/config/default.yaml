@@ -14,7 +14,7 @@ features:
 # SSH targets (user@host). Body IP overrides for gento.yaml are in docs/script/lib/env.sh.
 controller_ips:
   thor: "user@6.6.7.101"
-  orin: "nvidia@6.6.7.190"
+  orin: "nvidia@6.6.7.100"
 
 body_ips:
   thor: "6.6.7.191"

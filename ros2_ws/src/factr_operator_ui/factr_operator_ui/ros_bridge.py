@@ -640,7 +640,7 @@ class RosBridge:
         profile = (self._robot_profile or "thor").strip().lower()
         ips = (self._cfg or {}).get("controller_ips") or {}
         if profile == "orin":
-            return str(ips.get("orin") or os.environ.get("REMOTE_SSH") or "nvidia@6.6.7.190")
+            return str(ips.get("orin") or os.environ.get("REMOTE_SSH") or "nvidia@6.6.7.100")
         return str(ips.get("thor") or os.environ.get("REMOTE_SSH") or "user@6.6.7.101")
 
     def _remote_bash(self, remote_cmd: str, *, timeout_s: float = 20.0) -> tuple[bool, str]:

@@ -5,7 +5,7 @@
 ## 前置
 
 - PC：已编译 `ros2_ws`（含 `factr_operator_ui`、`factr_leader`、`teleop_bringup`、`hitl_dagger` 相关包）
-- Thor：`user@6.6.7.101` SSH 密钥；Orin：`nvidia@6.6.7.190` SSH 密钥
+- Thor：`user@6.6.7.101` SSH 密钥；Orin：`nvidia@6.6.7.100` SSH 密钥
 - 远端 `~/wbc_ws/x_wbc`（bringup：`pnc_gento_thor` / `pnc_gento_orin`）
 - DAgger 另需：远端 `/data/ros2-teleop-gento/ros2_ws` 已编；5090 策略已起（默认 `tcp://192.168.201.253:5557`）
 - 时钟同步若需 sudo：`export TELEOP_REMOTE_SUDO_PASSWORD='...'`

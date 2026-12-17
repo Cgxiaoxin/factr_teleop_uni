@@ -29,7 +29,7 @@ _DEFAULT_DRIVER_CLEANUP: list[list[str]] = [
 # Fallback when config/default.yaml has no controller_ips map.
 _DEFAULT_CONTROLLER_IPS: dict[str, str] = {
     "thor": "user@6.6.7.101",
-    "orin": "nvidia@6.6.7.190",
+    "orin": "nvidia@6.6.7.100",
 }
 
 

@@ -158,7 +158,7 @@ ros2 launch hitl_dagger hitl_thor.launch.py \
 - `policy_mpc_client` 仅 `AUTONOMOUS` 发 `/control/trajectory`；observation 带 `task`（须与 5090/wired 一致）
 - ZMQ `:5600` 收 PC 主臂 → `/skye/teleop_*`；回传 `/follower/*/joint_states`
 - 键盘（本机 SSH）：`i` 开始推理 → `q` 接管 → 等 SYNCED → `e` 遥操 → `w` 交还
-- Orin：`ssh nvidia@6.6.7.190`，`robot_profile:=orin` / `ROBOT_PROFILE=orin`；bringup 同路径 `pnc_gento_orin`；**相机启动暂不加**
+- Orin：`ssh nvidia@6.6.7.100`，`robot_profile:=orin` / `ROBOT_PROFILE=orin`；bringup 同路径 `pnc_gento_orin`；**相机启动暂不加**
 
 ---
 

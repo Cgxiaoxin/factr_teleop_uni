@@ -12,12 +12,12 @@ export ROBOT_PROFILE="${ROBOT_PROFILE:-thor}"
 
 # Per-profile SSH / robot body IP (gento.yaml script override; not SSH host alone).
 # Thor SSH historically user@6.6.7.101; body IP 6.6.7.191.
-# Orin SSH nvidia@6.6.7.190; body IP 6.6.7.190.
+# Orin SSH nvidia@6.6.7.100; body IP 6.6.7.190.
 factr_profile_defaults() {
   local p="${1:-${ROBOT_PROFILE}}"
   case "${p}" in
     orin)
-      echo "nvidia@6.6.7.190|6.6.7.190|pnc_gento_orin"
+      echo "nvidia@6.6.7.100|6.6.7.190|pnc_gento_orin"
       ;;
     thor|*)
       echo "user@6.6.7.101|6.6.7.191|pnc_gento_thor"
@@ -57,7 +57,7 @@ factr_apply_profile
 
 # Local teleop / dagger leaders
 export SIDE="${SIDE:-dual}"
-export LEADER_DEVICE="${LEADER_DEVICE:-device_a}"
+export LEADER_DEVICE="${LEADER_DEVICE:-device_b}"
 export CONNECT_ON_STARTUP="${CONNECT_ON_STARTUP:-true}"
 export SYNC_DIAGNOSTICS="${SYNC_DIAGNOSTICS:-true}"
 export ENABLE_GRIPPER="${ENABLE_GRIPPER:-true}"
