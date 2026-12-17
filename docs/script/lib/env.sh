@@ -134,6 +134,15 @@ _is_python() {
   return 1
 }
 
+_is_control_node() {
+  local exe
+  exe="$(readlink -f "/proc/$1/exe" 2>/dev/null || true)"
+  case "${exe}" in
+    */wbc_control/lib/wbc_control/control_node) return 0 ;;
+  esac
+  return 1
+}
+
 _cmd_of() {
   tr '\0' ' ' <"/proc/$1/cmdline" 2>/dev/null || true
 }
@@ -154,6 +163,12 @@ _list_targets() {
       cmd="$(_cmd_of "${pid}")"
       printf '%s\t%s\n' "${pid}" "${cmd}"
     done
+  done
+  # C++ control_node holds the Gento SDK link; it is not a python process.
+  for pid in $(pgrep -f -- 'wbc_control/lib/wbc_control/control_node' 2>/dev/null || true); do
+    _is_control_node "${pid}" || continue
+    cmd="$(_cmd_of "${pid}")"
+    printf '%s\t%s\n' "${pid}" "${cmd}"
   done | sort -u -k1,1
 }
 
@@ -270,6 +285,15 @@ _is_python() {
   return 1
 }
 
+_is_control_node() {
+  local exe
+  exe="\$(readlink -f "/proc/\$1/exe" 2>/dev/null || true)"
+  case "\${exe}" in
+    */wbc_control/lib/wbc_control/control_node) return 0 ;;
+  esac
+  return 1
+}
+
 _profile_pids() {
   local pid
   for pid in \$(pgrep -f -- 'wbc_apps.run.robot_profile' 2>/dev/null || true); do
@@ -293,6 +317,12 @@ _kill_python_stack() {
       kill -TERM "\${pid}" 2>/dev/null || true
     done
   done
+  for pid in \$(pgrep -f -- 'wbc_control/lib/wbc_control/control_node' 2>/dev/null || true); do
+    _is_control_node "\${pid}" || continue
+    cmd="\$(tr '\\0' ' ' <"/proc/\${pid}/cmdline" 2>/dev/null || true)"
+    echo "[remote] KILL orphan pid=\${pid} \${cmd}"
+    kill -TERM "\${pid}" 2>/dev/null || true
+  done
   sleep 0.5
   for pat in \\
     'wbc_apps.run.robot_profile' \\
@@ -304,6 +334,10 @@ _kill_python_stack() {
       _is_python "\${pid}" || continue
       kill -KILL "\${pid}" 2>/dev/null || true
     done
+  done
+  for pid in \$(pgrep -f -- 'wbc_control/lib/wbc_control/control_node' 2>/dev/null || true); do
+    _is_control_node "\${pid}" || continue
+    kill -KILL "\${pid}" 2>/dev/null || true
   done
   sleep 0.3
 }
