@@ -8,8 +8,10 @@ import subprocess
 import time
 from collections.abc import Callable
 
+from factr_operator_ui.feedback_monitor import FeedbackMonitor
 from factr_operator_ui.playbooks import fastdds_profile_path, playbook_for
 from factr_operator_ui.process_step import ProcessStep
+from factr_operator_ui.session_log import SessionRecorder
 from factr_operator_ui.session_state import SessionLogic, SessionState, UiMode
 from factr_operator_ui.teardown import (
     marvin_container_name,
@@ -45,6 +47,8 @@ class SessionSupervisor:
         precheck_fn: Callable[[], tuple[bool, str]] | None = None,
         on_before_stop: Callable[[], None] | None = None,
         on_degraded: Callable[[], None] | None = None,
+        recorder: SessionRecorder | None = None,
+        feedback_monitor: FeedbackMonitor | None = None,
     ) -> None:
         self.repo_root = repo_root
         self.cfg = cfg
@@ -52,25 +56,41 @@ class SessionSupervisor:
         self.precheck_fn = precheck_fn or self._default_precheck
         self.on_before_stop = on_before_stop
         self.on_degraded = on_degraded
+        self.recorder = recorder
+        self.feedback_monitor = feedback_monitor
         self.logic = SessionLogic()
         self._step_defs: list[dict] = []
         self._steps: list[ProcessStep] = []
         self._current_index = 0
         self._step_deadline: float | None = None
         self._last_fail_msg = ""
+        self._last_state = self.logic.state()
+
+    def record_event(self, kind: str, **fields) -> None:
+        if self.recorder is not None:
+            self.recorder.event(kind, **fields)
 
     def start(self, profile: str, mode: UiMode) -> tuple[bool, str]:
         if not self.logic.begin_start(profile, mode):
             return False, "无法启动：当前状态不允许开始会话"
+        if self.recorder is not None:
+            self.recorder.begin(profile, mode.name)
+        self._note_state()
 
         ok, msg = self.precheck_fn()
         if not ok:
             self.logic.precheck_fail()
             self._last_fail_msg = msg
+            self._note_state()
+            if self.recorder is not None:
+                self.recorder.end("PRECHECK_FAILED", msg)
             return False, msg
 
         if not self.logic.precheck_ok():
             return False, "预检状态异常"
+        self._note_state()
+        if self.recorder is not None:
+            self.recorder.mark_remote(self._controller_ip_for_profile(profile))
 
         log_ring_size = int(self.cfg.get("log_ring_size", 2000))
         self._step_defs = playbook_for(mode, self.repo_root, profile, self.cfg)
@@ -84,12 +104,32 @@ class SessionSupervisor:
                     spec.get("timeout_s", self.cfg.get("step_timeout_s", 120.0))
                 ),
                 log_ring_size=log_ring_size,
+                log_sink=(
+                    self.recorder.step_sink(spec["id"]) if self.recorder is not None else None
+                ),
             )
             for spec in self._step_defs
         ]
         self._current_index = 0
         self._step_deadline = None
         return True, ""
+
+    def _note_state(self) -> None:
+        """Log state transitions; arm the feedback monitor only once READY."""
+        state = self.logic.state()
+        if state == self._last_state:
+            return
+        prev, self._last_state = self._last_state, state
+        fields = {"from": prev.name, "to": state.name}
+        if state == SessionState.STARTING and self._current_index < len(self._step_defs):
+            fields["step"] = self._step_defs[self._current_index]["id"]
+        if state in (SessionState.FAILED, SessionState.PRECHECK) and self._last_fail_msg:
+            fields["message"] = self._last_fail_msg
+        self.record_event("state", **fields)
+        if self.feedback_monitor is not None:
+            self.feedback_monitor.set_active(
+                state in (SessionState.READY, SessionState.RUNNING, SessionState.DEGRADED)
+            )
 
     def retry_step(self) -> tuple[bool, str]:
         if self.logic.state() != SessionState.FAILED:
@@ -100,13 +140,17 @@ class SessionSupervisor:
             return False, "无法恢复启动状态"
 
         self._step_deadline = None
+        self.record_event("retry_step", step=self._step_defs[self._current_index]["id"])
         return True, ""
 
-    def stop(self) -> tuple[bool, str]:
+    def stop(self, reason: str = "operator") -> tuple[bool, str]:
+        end_state = self.logic.state()
         if not self.logic.begin_stop():
             if self.logic.state() == SessionState.IDLE:
                 return False, "当前无活跃会话"
             return False, "无法结束会话"
+        self.record_event("stop", reason=reason, state=end_state.name)
+        self._note_state()
 
         if self.on_before_stop is not None:
             try:
@@ -131,7 +175,15 @@ class SessionSupervisor:
         self._current_index = 0
         self._step_deadline = None
 
-        if not self.logic.mark_idle():
+        idle = self.logic.mark_idle()
+        self._note_state()
+        if self.recorder is not None:
+            extra = (
+                {"feedback": self.feedback_monitor.stats()}
+                if self.feedback_monitor is not None else None
+            )
+            self.recorder.end(end_state.name, reason, extra)
+        if not idle:
             return False, "结束会话状态异常"
         return True, ""
 
@@ -141,11 +193,17 @@ class SessionSupervisor:
             self._tick_starting()
         elif state in (SessionState.READY, SessionState.RUNNING):
             if not self.health_fn("driver") and self.logic.mark_degraded():
+                self._note_state()
+                if self.recorder is not None:
+                    self.recorder.anomaly("follower /joint_states lost (DEGRADED)")
                 if self.on_degraded is not None:
                     try:
                         self.on_degraded()
                     except Exception:  # noqa: BLE001 - degrade path must not raise
                         logger.exception("on_degraded failed")
+        if self.feedback_monitor is not None:
+            self.feedback_monitor.poll()
+        self._note_state()
 
     def snapshot_fields(self) -> dict:
         state = self.logic.state()
@@ -164,6 +222,12 @@ class SessionSupervisor:
         for step in self._steps:
             if step.step_id == step_id:
                 return step.logs.tail(n)
+        return []
+
+    def step_pinned(self, step_id: str) -> list[str]:
+        for step in self._steps:
+            if step.step_id == step_id:
+                return step.pinned.tail(20)
         return []
 
     def run_cleanup_stale(self) -> tuple[bool, str]:
@@ -298,8 +362,11 @@ class SessionSupervisor:
                 if self._current_index >= len(self._steps):
                     self.logic.mark_ready()
             else:
-                self.logic.mark_failed()
                 self._last_fail_msg = f"步骤 {spec['id']} 健康检查超时"
+                self.logic.mark_failed()
+                self._note_state()
+                if self.recorder is not None:
+                    self.recorder.anomaly(self._last_fail_msg)
 
     def _controller_ip_for_profile(self, profile: str | None) -> str:
         ips = self.cfg.get("controller_ips") or {}

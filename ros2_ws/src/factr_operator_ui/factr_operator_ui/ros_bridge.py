@@ -208,6 +208,7 @@ class RosBridge:
         self._sync_progress: dict[str, Any] = {"left": None, "right": None}
         self._arm_status: dict[str, Any] | None = None
         self._setbool_clients: dict[str, Any] = {}
+        self._feedback_monitor: Any = None
 
         state_qos = QoSProfile(
             history=HistoryPolicy.KEEP_LAST,
@@ -461,8 +462,16 @@ class RosBridge:
         elif len(positions) >= 7 and not self._left_joints:
             self._left_joints = positions[:7]
 
+    def set_feedback_monitor(self, monitor: Any) -> None:
+        self._feedback_monitor = monitor
+
     def _follower_side_callback(self, msg: Any, side: str) -> None:
         self._joint_states_stamp = self._touch_stamp(msg)
+        monitor = getattr(self, "_feedback_monitor", None)
+        if monitor is not None:
+            stamp = getattr(getattr(msg, "header", None), "stamp", None)
+            stamp_s = (stamp.sec + stamp.nanosec * 1e-9) if hasattr(stamp, "sec") else None
+            monitor.on_sample(side, stamp_s)
         positions = list(msg.position)
         if len(positions) >= 7:
             if side == "left":

@@ -111,6 +111,24 @@ UI 和 CLI 脚本（`docs/script/lib/env.sh`）都读这个文件。优先级：
 
 对时失败**不会**阻断启动（只告警）。bridge / WBC / 拖拽 / 回 Home 不依赖跨机时间戳，仍然可用。
 
+## 会话诊断日志
+
+每次会话（包括预检失败）落盘一个目录：`~/.factr_teleop/logs/<YYYYmmdd-HHMMSS>_<profile>_<mode>/`。
+
+| 文件 | 内容 |
+|------|------|
+| `events.jsonl` | 状态流转（READY / DEGRADED / FAILED 等）、UI 命令及结果、停止原因、从臂反馈中断（`feedback_gap` / `feedback_stalled`）、stamp 偏差（`stamp_skew`）、pnc 拉取记录 |
+| `thor_bringup.log` / `teleop.log` / … | 各 step 输出过滤后的版本：前 40 行，加上 WARN / ERROR / fault / `[clock-sync]` / `[remote]` / `leader stop` 及其前 5 行上下文；连续重复行合并计数；每个文件上限 5 MB |
+| `<profile>_pnc_excerpt.log` | 远端 `~/.cache/factr_teleop/pnc_bringup_<profile>.log` 在**本次会话期间新增**的部分，过滤 `ERROR\|WARN\|故障\|failed\|died\|fault` 并合并重复 |
+| `<profile>_pnc_raw.log` | 同一段增量的原文（增量 ≤ 1 MB 时才保存） |
+| `summary.json` | 时长、结束状态、停止原因、各 step 的告警/错误计数、反馈最大中断和最大偏差、最后 20 条错误 |
+
+- pnc 增量拉取：会话开始时记录远端日志的字节偏移；会话结束时，或出现 DEGRADED / step 超时（每 30 s 最多一次）时，只拉取偏移之后的字节。拉取在后台进行，不阻塞「结束会话」。
+- 主臂自动停止时会打印 `leader stop (mode=...): follower state expired (recv_age=... stamp_age=...)`，从而能区分是反馈超时还是时钟偏差。
+- 容量：总量 ≤ 200 MB，最多 300 个会话，保留 30 天；UI 启动和每次开新会话时删除最旧的。参数在 `default.yaml` 的 `session_logs` 段。
+
+排查断连可以先看 `summary.json` 的 `end_state` / `last_errors`，再顺着 `events.jsonl` 的时间点对照 `*_pnc_excerpt.log`。
+
 ## 运控基座生命周期
 
 - **结束会话 / Ctrl+C**：**默认不释放**远端运控基座（停本机 leaders + SSH 日志尾）。迭代遥操更快；191 控制器由唯一 bringup 持有。

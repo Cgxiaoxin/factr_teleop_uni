@@ -88,6 +88,7 @@ def test_logs_endpoint(fake_stack):
     response = client.get("/api/logs/driver")
     assert response.status_code == 200
     assert response.json()["lines"] == ["log:driver"]
+    assert response.json()["pinned"] == []
 
 
 def test_pending_op_set_then_cleared_by_state(fake_stack):

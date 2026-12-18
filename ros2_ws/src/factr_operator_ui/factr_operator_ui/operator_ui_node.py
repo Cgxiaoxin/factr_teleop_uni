@@ -14,8 +14,10 @@ from rclpy.node import Node
 
 from factr_operator_ui.api_app import create_app
 from factr_operator_ui.credentials import merge_local_config
+from factr_operator_ui.feedback_monitor import FeedbackMonitor
 from factr_operator_ui.leader_arms import LeaderArmGate
 from factr_operator_ui.ros_bridge import RosBridge
+from factr_operator_ui.session_log import SessionRecorder
 from factr_operator_ui.snapshot import SnapshotBuilder
 from factr_operator_ui.supervisor import SessionSupervisor
 
@@ -97,12 +99,18 @@ def main(args=None) -> None:
             daemon=True,
         ).start()
 
+    recorder = SessionRecorder(cfg)
+    recorder.prune()
+    feedback_monitor = FeedbackMonitor(recorder.event)
+    bridge.set_feedback_monitor(feedback_monitor)
     supervisor = SessionSupervisor(
         repo_root=repo_root,
         cfg=cfg,
         health_fn=health_fn,
         on_before_stop=on_before_stop,
         on_degraded=on_degraded,
+        recorder=recorder,
+        feedback_monitor=feedback_monitor,
     )
     snapshot_builder = SnapshotBuilder()
     app = create_app(
@@ -125,7 +133,8 @@ def main(args=None) -> None:
     try:
         uvicorn.run(app, host=bind_host, port=port, log_level="info")
     finally:
-        supervisor.stop()
+        supervisor.stop(reason="ui_exit")
+        recorder.wait(timeout=20.0)
         leader_gate.reset()
         executor.shutdown()
         node.destroy_node()

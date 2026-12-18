@@ -38,6 +38,18 @@ cleanup_stale_commands:
   - ["pkill", "-f", "start_remote_hitl"]
   - ["pkill", "-f", "hitl_thor.launch"]
 
+# 会话诊断日志落盘（每次会话一个目录）。总量超出时删最旧的会话。
+session_logs:
+  enabled: true
+  dir: "~/.factr_teleop/logs"
+  max_total_mb: 200
+  max_sessions: 300
+  max_age_days: 30
+  step_max_mb: 5          # 单个 step 过滤后日志上限
+  pull_remote_pnc: true   # 会话结束 / 异常时增量拉取远端 pnc_bringup_<profile>.log
+  pnc_raw_max_mb: 1       # 增量不超过此值时同时保存原文
+  anomaly_pull_period_s: 30
+
 teardown:
   disable_leader: false
   docker_rm: false

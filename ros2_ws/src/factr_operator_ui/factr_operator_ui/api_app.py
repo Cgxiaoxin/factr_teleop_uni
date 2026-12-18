@@ -103,6 +103,15 @@ def _bridge_available(bridge: Any) -> bool:
     return True
 
 
+def _record(supervisor: Any, kind: str, **fields: Any) -> None:
+    record = getattr(supervisor, "record_event", None)
+    if callable(record):
+        try:
+            record(kind, **fields)
+        except Exception:  # noqa: BLE001 - session log is best-effort
+            logger.exception("record_event failed")
+
+
 def _static_web_dir() -> Path | None:
     pkg_root = Path(__file__).resolve().parent.parent
     source_dist = pkg_root / "web" / "dist"
@@ -151,7 +160,7 @@ def create_app(
         original_sigint = signal.getsignal(signal.SIGINT)
 
         def handle_shutdown(signum, frame) -> None:
-            supervisor.stop()
+            supervisor.stop(reason="ui_sigint")
             if callable(original_sigint) and original_sigint not in (
                 signal.SIG_DFL,
                 signal.SIG_IGN,
@@ -282,12 +291,14 @@ def create_app(
             )
             if not allowed:
                 logger.warning("command rejected op=%s reason=%s", op, reason)
+                _record(supervisor, "command_rejected", op=op, reason=reason)
                 return JSONResponse(
                     status_code=400,
                     content={"ok": False, "reason": reason},
                 )
 
         ok, reason = bridge.dispatch(op)
+        _record(supervisor, "command", op=op, ok=ok, reason=reason or None)
         if not ok:
             pending.clear()
             logger.warning("command failed op=%s reason=%s", op, reason or "命令派发失败")
@@ -300,7 +311,11 @@ def create_app(
 
     @app.get("/api/logs/{step_id}")
     def get_logs(step_id: str, n: int = 200):
-        return {"lines": supervisor.step_logs(step_id, n=n)}
+        pinned = getattr(supervisor, "step_pinned", None)
+        return {
+            "lines": supervisor.step_logs(step_id, n=n),
+            "pinned": list(pinned(step_id)) if callable(pinned) else [],
+        }
 
     @app.websocket("/ws/state")
     async def ws_state(websocket: WebSocket):

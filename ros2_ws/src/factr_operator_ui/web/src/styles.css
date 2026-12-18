@@ -924,6 +924,29 @@ body {
   font-size: 0.8125rem;
 }
 
+.clock-sync-box {
+  margin: 0 0 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-tint);
+}
+
+.clock-sync-warn {
+  border-color: var(--amber);
+  background: var(--amber-dim);
+}
+
+.clock-sync-bad {
+  border-color: var(--red);
+  background: var(--red-dim);
+}
+
+.clock-sync-title {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+}
+
 .log-content {
   margin: 0;
   font-size: 0.72rem;

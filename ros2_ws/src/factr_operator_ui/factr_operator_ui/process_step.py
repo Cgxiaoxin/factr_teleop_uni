@@ -10,6 +10,13 @@ import time
 from collections import deque
 from collections.abc import Callable
 
+_PINNED_MARKERS = ("OK", "WARN", "ERROR", "后果", "sudo", "skipped")
+
+
+def is_pinned_line(text: str) -> bool:
+    return "[clock-sync]" in text and any(m in text for m in _PINNED_MARKERS)
+
+
 class LogRing:
     """Thread-safe bounded FIFO log buffer."""
 
@@ -40,6 +47,7 @@ class ProcessStep:
         health_check: Callable[[], bool],
         timeout_s: float,
         log_ring_size: int = 2000,
+        log_sink: Callable[[str], None] | None = None,
     ) -> None:
         self.step_id = step_id
         self.argv = argv
@@ -47,6 +55,9 @@ class ProcessStep:
         self.health_check = health_check
         self.timeout_s = timeout_s
         self.logs = LogRing(maxlen=log_ring_size)
+        # Clock-sync verdicts stay visible after the remote log tail scrolls them away.
+        self.pinned = LogRing(maxlen=20)
+        self.log_sink = log_sink
         self._proc: subprocess.Popen[str] | None = None
         self._reader: threading.Thread | None = None
 
@@ -128,5 +139,13 @@ class ProcessStep:
         if proc is None or proc.stdout is None:
             return
         for line in proc.stdout:
-            self.logs.append(line.rstrip("\n"))
+            text = line.rstrip("\n")
+            self.logs.append(text)
+            if is_pinned_line(text):
+                self.pinned.append(text)
+            if self.log_sink is not None:
+                try:
+                    self.log_sink(text)
+                except Exception:  # noqa: BLE001 - disk logging must not stop the reader
+                    self.log_sink = None
         proc.stdout.close()

@@ -8,6 +8,7 @@
   const dispatch = createEventDispatcher();
 
   let lines = [];
+  let pinned = [];
   let loading = false;
   let error = '';
 
@@ -15,14 +16,21 @@
     loadLogs(stepId);
   }
 
+  $: clockLevel = pinned.some((l) => /ERROR|后果: .*拒收/.test(l))
+    ? 'bad'
+    : pinned.some((l) => /WARN|后果/.test(l))
+      ? 'warn'
+      : 'ok';
+
   async function loadLogs(id) {
     loading = true;
     error = '';
     try {
-      lines = await fetchStepLogs(id);
+      ({ lines, pinned } = await fetchStepLogs(id));
     } catch (err) {
       error = err.message;
       lines = [];
+      pinned = [];
     } finally {
       loading = false;
     }
@@ -49,6 +57,12 @@
     </header>
 
     <div class="drawer-body">
+      {#if pinned.length > 0}
+        <section class="clock-sync-box clock-sync-{clockLevel}" aria-label="时钟对齐">
+          <h4 class="clock-sync-title">时钟对齐</h4>
+          <pre class="log-content mono">{pinned.join('\n')}</pre>
+        </section>
+      {/if}
       {#if loading}
         <p class="drawer-status">加载中…</p>
       {:else if error}
