@@ -1,7 +1,7 @@
 """Watch follower /joint_states arrival gaps and stamp-vs-wall-clock skew.
 
 Gaps show transport loss (WiFi / DDS / WBC stalled); skew shows the clock offset
-the leader sees (it rejects states >1.5 s old or >0.5 s in the future).
+the leader sees (it rejects states >2.5 s old or >2.5 s in the future).
 Events go to the session log; nothing here affects control.
 """
 
@@ -78,7 +78,7 @@ class FeedbackMonitor:
                     self._skew_reported_at[side] = now
                     events.append(("stamp_skew", {
                         "side": side, "skew_s": round(skew, 3),
-                        "hint": "本机墙钟 - 从臂 stamp；>1.5 s 或 <-0.5 s 时主臂会拒收",
+                        "hint": "本机墙钟 - 从臂 stamp；>2.5 s 或 <-2.5 s 时主臂会拒收",
                     }))
         for kind, fields in events:
             self._sink(kind, **fields)

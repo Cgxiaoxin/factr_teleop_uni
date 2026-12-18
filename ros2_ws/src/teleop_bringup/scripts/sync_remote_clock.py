@@ -214,11 +214,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--timeout", type=float, default=15.0, help="SSH command timeout")
     parser.add_argument(
-        "--leader-max-age", type=float, default=1.5,
+        "--leader-max-age", type=float, default=2.5,
         help="factr_leader runtime.state_timeout, for the consequence hint",
     )
     parser.add_argument(
-        "--leader-future-tol", type=float, default=0.5,
+        "--leader-future-tol", type=float, default=2.5,
         help="factr_leader future tolerance, for the consequence hint",
     )
     parser.add_argument(

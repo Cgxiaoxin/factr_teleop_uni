@@ -57,7 +57,8 @@ def test_thor_trial_config_and_explicit_calibration_load(tmp_path):
     config = load_config(_write(tmp_path, _calibrated_document()), require_runtime=True)
     assert config.dynamixel.joint_offsets == (0.0,) * 8
     assert config.dynamixel.current_limit_ma == (50.0,) * 8
-    assert config.runtime.state_timeout == 1.5
+    assert config.runtime.state_timeout == 2.5
+    assert config.runtime.future_tolerance == 2.5
     assert config.controller.sync_hold_control.ruckig.max_velocity == (0.5,) * 8
 
 

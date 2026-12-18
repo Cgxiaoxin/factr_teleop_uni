@@ -14,6 +14,10 @@
 ## 启动 UI
 
 ```bash
+# 首次（每台 PC 一次）：生成本机 operator_ui.local.yaml，并填入 Thor / Orin 的 sudo 密码
+# 文件位置 ros2_ws/src/factr_operator_ui/config/operator_ui.local.yaml（gitignore，不提交）
+./docs/script/init_operator_ui_local.sh
+
 # 遥操（与 Thor/Orin DDS 同 Domain，常为 0）
 ./docs/script/start_operator_ui.sh
 
@@ -86,16 +90,17 @@ DAgger 干预命令经 SSH 发到远端 `/skye/intervention_cmd`（PC↔Thor 遥
 
 ## 远端 sudo 密码与自动对时
 
-从臂 `/joint_states` 的时间戳来自 Thor/Orin 的时钟。主臂拒收时间戳过期超过 1.5 s 或超前超过 0.5 s 的从臂状态，所以**每次启动会话都会自动对时**：
+从臂 `/joint_states` 的时间戳来自 Thor/Orin 的时钟。主臂在以下情况会拒收从臂状态并自动停止（`config/{thor,orin}/grav_comp_m6_*.yaml` 的 `runtime`）：超过 `state_timeout` = 2.5 s 没收到新反馈；时间戳过期超过 2.5 s；时间戳超前本机超过 `future_tolerance` = 2.5 s。所以**每次启动会话都会自动对时**：
 - 「运控基座」日志：`start_thor_bringup.sh` 先测偏差，超过 0.15 s 就用 sudo 修正远端时钟，并且每次都校验一遍 sudo 密码；
 - 「本机 Teleop」日志：launch 内再测一次（通常直接显示 `OK`）。
 
 密码统一放在 `default.yaml` 的 `sudo_passwords.{thor,orin}` 字段，**仓库里保持为空**。各机器把真实密码写进同目录的 `operator_ui.local.yaml`（已 gitignore）：
 
 ```bash
-cd ros2_ws/src/factr_operator_ui/config
-cp operator_ui.local.yaml.example operator_ui.local.yaml   # 填 sudo_passwords.thor / orin
+./docs/script/init_operator_ui_local.sh   # 输入时不回显；回车保留原值；文件权限 600；可重复运行来修改
 ```
+
+也可以手动复制 `operator_ui.local.yaml.example`，改名为 `operator_ui.local.yaml` 后填写。
 
 UI 和 CLI 脚本（`docs/script/lib/env.sh`）都读这个文件。优先级：`TELEOP_REMOTE_SUDO_PASSWORD` > `THOR_SUDO_PASSWORD` / `ORIN_SUDO_PASSWORD` > `operator_ui.local.yaml` > `default.yaml`。
 
