@@ -417,24 +417,32 @@ def test_friction_test_destroy_disables_torque(make_node):
 
 
 @pytest.mark.parametrize("side", ["left", "right"])
-@pytest.mark.parametrize("case,reason", [
-    ("start", "J6=0.810000 rad, allowed=[-0.800000, 0.800000] rad"),
-    ("target", "J7=0.750000 rad, allowed=[-0.700000, 0.700000] rad"),
-    ("velocity", "J2: |velocity|=0.060000 rad/s > 0.050000 rad/s"),
-    ("duration", "timeout"),
-])
-def test_sync_preflight_rejection_never_enables_torque(make_node, monkeypatch, side, case, reason):
+@pytest.mark.parametrize("case", ["start", "target", "velocity", "duration"])
+def test_sync_preflight_rejection_never_enables_torque(make_node, monkeypatch, side, case):
     rig = make_node(side)
     node = rig.node
+    joint = node.config.controller.limit_barrier_control.joint
+    sync_cfg = node.config.controller.sync_hold_control
+
+    def bounds(i):
+        return joint.limit_min[i] + joint.safety_margin, joint.limit_max[i] - joint.safety_margin
+
     position, velocity = np.zeros(8), np.zeros(8)
     message = packet(side)
     if case == "start":
-        position[5] = 0.81
+        lo, hi = bounds(5)
+        position[5] = hi + 0.01
+        reason = f"J6={position[5]:.6f} rad, allowed=[{lo:.6f}, {hi:.6f}] rad"
     elif case == "target":
-        message.position[6] = 0.75
+        lo, hi = bounds(6)
+        message.position[6] = hi + 0.01
+        reason = f"J7={message.position[6]:.6f} rad, allowed=[{lo:.6f}, {hi:.6f}] rad"
     elif case == "velocity":
-        velocity[1] = 0.06
+        limit = min(sync_cfg.hold.sync_velocity_tolerance[1], sync_cfg.ruckig.max_velocity[1])
+        velocity[1] = limit + 0.01
+        reason = f"J2: |velocity|={velocity[1]:.6f} rad/s > {limit:.6f} rad/s"
     else:
+        reason = "timeout"
         sync = node.config.controller.sync_hold_control
         node.config = replace(node.config, controller=replace(
             node.config.controller, sync_hold_control=replace(
@@ -628,7 +636,7 @@ def test_stale_follower_stops_all_follower_modes(make_node, mode):
     if mode == "teleop":
         settle(rig)
         node._on_teleop(String(data="switch_teleop"))
-    rig.clock.now += 0.3
+    rig.clock.now += node._max_age + 0.1
     node._tick()
     assert node.core.mode == ControlMode.IDLE
     assert not rig.hardware.torque_enabled
@@ -679,7 +687,7 @@ def test_receive_timeout_survives_paused_ros_clock(make_node, monkeypatch):
     rig.node._on_follower(packet())
     rig.node._on_sync(String(data="switch_sync"))
     monkeypatch.setattr(rig.node, "_ros_now", lambda: 100.0)
-    rig.clock.now += 0.3
+    rig.clock.now += rig.node._max_age + 0.1
     rig.node._tick()
     assert rig.node.core.mode == ControlMode.IDLE
 
@@ -702,9 +710,15 @@ def test_invalid_follower_packet_stops_active_sync(make_node, field, value):
     assert not rig.hardware.torque_enabled
 
 
-@pytest.mark.parametrize("stamp", [0.0, 99.0, 101.0])
-def test_joint_move_timestamp_rejection_never_enables_torque(make_node, stamp):
+@pytest.mark.parametrize("case", ["zero", "stale", "future"])
+def test_joint_move_timestamp_rejection_never_enables_torque(make_node, case):
     rig = make_node()
+    now = rig.clock.now
+    stamp = {
+        "zero": 0.0,
+        "stale": now - rig.node._max_age - 0.1,
+        "future": now + rig.node._future_tolerance + 0.1,
+    }[case]
     rig.node._on_joint_move(packet(stamp=stamp))
     assert rig.node.core.mode == ControlMode.IDLE
     assert not rig.hardware.torque_enabled
@@ -912,7 +926,8 @@ def test_terminal_sync_progress_uses_final_goal_and_is_rate_limited(make_node, m
     progress = json.loads(feedback[-1].data)["text"]
     assert f"[{side}] TELEOP_SYNCING：6/8" in progress
     assert f"J1: |position error|=0.300000 rad > {hold.sync_position_tolerance[0]:.6f} rad" in progress
-    assert "J2: |velocity|=0.100000 rad/s > 0.050000 rad/s" in progress
+    assert (f"J2: |velocity|={velocity[1]:.6f} rad/s > "
+            f"{hold.sync_velocity_tolerance[1]:.6f} rad/s") in progress
     assert "J3:" not in progress and "gripper(ID8):" not in progress
     count = len(feedback)
     rig.clock.now += 0.5
@@ -1062,6 +1077,7 @@ def test_dual_ros_graph_types_remaps_and_isolation(make_node, context):
                 "/mode/switch_sync": "std_msgs/msg/String",
                 "/mode/switch_teleop": "std_msgs/msg/String",
                 "/mode/switch_stop": "std_msgs/msg/String",
+                f"/mode/{side}/leader_gate": "std_msgs/msg/String",
             }
             assert {pub.topic_name for pub in node.publishers} - {"/parameter_events"} == set(expected_pubs)
             assert {sub.topic_name for sub in node.subscriptions} == set(expected_subs)
