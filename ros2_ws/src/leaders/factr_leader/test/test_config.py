@@ -48,7 +48,7 @@ def _calibrated_document():
 def test_thor_trial_config_and_explicit_calibration_load(tmp_path):
     assert load_config(LEFT_CONFIG).dynamixel.joint_offsets == (0.0,) * 8
     assert load_config(LEFT_CONFIG).dynamixel.current_limit_ma == (
-        500.0, 500.0, 450.0, 250.0, 180.0, 180.0, 180.0, 50.0)
+        500.0, 500.0, 450.0, 300.0, 180.0, 180.0, 180.0, 50.0)
     for path in (LEFT_CONFIG, RIGHT_CONFIG):
         trial = load_config(path, require_runtime=True)
         assert trial.controller.sync_hold_control.ruckig.max_velocity == (0.8,) * 8
