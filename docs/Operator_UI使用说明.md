@@ -14,8 +14,7 @@
 ## 启动 UI
 
 ```bash
-# 首次（每台 PC 一次）：生成本机 operator_ui.local.yaml，并填入 Thor / Orin 的 sudo 密码
-# 文件位置 ros2_ws/src/factr_operator_ui/config/operator_ui.local.yaml（gitignore，不提交）
+# 首次（每台 PC 一次）：生成本机 operator_ui.local.yaml，并完成配置。
 ./docs/script/init_operator_ui_local.sh
 
 # 遥操（与 Thor/Orin DDS 同 Domain，常为 0）
@@ -39,7 +38,7 @@ THOR/ORIN → 双臂遥操 → 启动会话 →（可选：拖拽 / 回 Home）�
 
 - **拖拽 / 结束拖拽**（同一按钮）：从臂切 `drag`，把双臂拖到无碰撞位姿；再点结束，切回阻抗。
 - **回 Home**（左侧 / 右侧工位 × 上料 / 下料，共 4 个按钮，各对应一组双臂位姿）：确认后双臂以 **8%** 设备关节速度限位（5–10% 可配）走到 Home，夹爪张开，期间可点「取消」或急停。
-  若仍在拖拽中，会先自动结束拖拽。到位判据：全部关节误差 ≤ 0.025 rad 并持续 0.5 s；超时则保持当前位置并报错。
+若仍在拖拽中，会先自动结束拖拽。到位判据：全部关节误差 ≤ 0.025 rad 并持续 0.5 s；超时则保持当前位置并报错。
 - 完成后再「同步」，主臂会自动对齐到 Home 位姿。进入同步/遥操后两个按钮禁用，需先「停止遥操」。
 - 拖拽/回 Home 期间「同步」被禁用；bridge 在此期间屏蔽 leader 指令。
 
@@ -70,8 +69,8 @@ DAgger **不在 UI 里**开关主臂（无 leader 使能按钮）。单臂采集
 
 THOR/ORIN → DAgger → 启动会话：
 
-1. 远端 pnc bringup  
-2. 远端 `hitl_thor.launch`（**不起相机**；相机请按 [Dagger/new_启动文档.md](Dagger/new_启动文档.md) 手起）  
+1. 远端 pnc bringup
+2. 远端 `hitl_thor.launch`（**不起相机**；相机请按 [Dagger/new_启动文档.md](Dagger/new_启动文档.md) 手起）
 3. 本机 `factr_leader_zmq`
 
 就绪后控制流：
@@ -91,6 +90,7 @@ DAgger 干预命令经 SSH 发到远端 `/skye/intervention_cmd`（PC↔Thor 遥
 ## 远端 sudo 密码与自动对时
 
 从臂 `/joint_states` 的时间戳来自 Thor/Orin 的时钟。主臂在以下情况会拒收从臂状态并自动停止（`config/{thor,orin}/grav_comp_m6_*.yaml` 的 `runtime`）：超过 `state_timeout` = 2.5 s 没收到新反馈；时间戳过期超过 2.5 s；时间戳超前本机超过 `future_tolerance` = 2.5 s。所以**每次启动会话都会自动对时**：
+
 - 「运控基座」日志：`start_thor_bringup.sh` 先测偏差，超过 0.15 s 就用 sudo 修正远端时钟，并且每次都校验一遍 sudo 密码；
 - 「本机 Teleop」日志：launch 内再测一次（通常直接显示 `OK`）。
 
