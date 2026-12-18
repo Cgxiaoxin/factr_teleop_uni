@@ -141,6 +141,7 @@ class FactrLeaderNode(Node):
         self._hardware = self.core = self._timer = None
         self._closed = False
         self._follower = None
+        self._reject_logged_at = float("-inf")
         # True from follower synchronization through teleop; joint_move does not set it.
         self._follower_session_active = False
         # Soft mute one side without killing the dual-launch process tree.
@@ -401,8 +402,7 @@ class FactrLeaderNode(Node):
         phase = self.core.mode.name
         try:
             if self._follower_session_active and not self._fresh_follower():
-                self.get_logger().warning("Follower state expired; stopping")
-                self._on_stop(None)
+                self._on_stop(None, reason=f"follower state expired ({self._follower_age_text()})")
                 return
             cycle_time = self._monotonic()
             result = self.core.step(now=cycle_time)
@@ -435,6 +435,15 @@ class FactrLeaderNode(Node):
         return (0 <= age <= self._max_age
                 and -self._future_tolerance <= stamp_age <= self._max_age)
 
+    def _follower_age_text(self):
+        sample = self._follower
+        if sample is None:
+            return "no follower sample"
+        age = self._monotonic() - sample.received_at
+        stamp_age = self._ros_now() - sample.stamp
+        return (f"recv_age={age:.3f}s stamp_age={stamp_age:+.3f}s "
+                f"max_age={self._max_age:.3f}s future_tol={self._future_tolerance:.3f}s")
+
     def _on_follower(self, message):
         if self._closed:
             return
@@ -442,9 +451,12 @@ class FactrLeaderNode(Node):
             self._follower = self._validate(message)
         except (TypeError, ValueError) as exc:
             self._follower = None
-            self.get_logger().warning(f"Rejected follower state: {exc}")
+            now = self._monotonic()
+            if self._follower_session_active or now - self._reject_logged_at >= 2.0:
+                self._reject_logged_at = now
+                self.get_logger().warning(f"Rejected follower state: {exc}")
             if self._follower_session_active:
-                self._on_stop(None)
+                self._on_stop(None, reason=f"follower state rejected: {exc}")
 
     def _on_leader_gate(self, message):
         """Soft mute one side without killing the dual-launch process tree."""
@@ -598,7 +610,7 @@ class FactrLeaderNode(Node):
             self.get_logger().warning("Teleoperation requires successful follower synchronization")
             return
         if not self._fresh_follower():
-            self._on_stop(None)
+            self._on_stop(None, reason=f"stale follower on switch_teleop ({self._follower_age_text()})")
             return
         try:
             self.core.handle("switch_teleop", now=self._monotonic())
@@ -606,10 +618,15 @@ class FactrLeaderNode(Node):
         except Exception as exc:
             self._fault(exc)
 
-    def _on_stop(self, message):
+    def _on_stop(self, message, reason=None):
         if self._closed:
             return
         try:
+            mode = self.core.mode
+            if reason is not None:
+                self.get_logger().warning(f"[{self.side}] leader stop (mode={mode.name}): {reason}")
+            elif message is not None and mode != ControlMode.IDLE:
+                self.get_logger().info(f"[{self.side}] leader stop (mode={mode.name}): /mode/switch_stop")
             self._follower_session_active = False
             self.core.stop()
             self._publish_state()

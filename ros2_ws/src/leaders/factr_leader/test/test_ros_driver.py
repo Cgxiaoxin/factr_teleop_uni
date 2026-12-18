@@ -635,6 +635,45 @@ def test_stale_follower_stops_all_follower_modes(make_node, mode):
     assert node._command_pub.messages == []
 
 
+def test_auto_stop_logs_reason(make_node, monkeypatch):
+    rig = make_node()
+    node = rig.node
+    warnings = []
+    monkeypatch.setattr(node, "get_logger", lambda: SimpleNamespace(
+        warning=warnings.append, info=lambda _m: None, error=lambda _m: None))
+    node._on_follower(packet())
+    node._on_sync(String(data="switch_sync"))
+    rig.clock.now += node._max_age + 0.1
+    node._tick()
+    assert node.core.mode == ControlMode.IDLE
+    assert any("leader stop (mode=TELEOP_SYNCING): follower state expired" in w
+               and "recv_age=" in w for w in warnings)
+
+    node._on_follower(packet(stamp=rig.clock.now))
+    node._on_sync(String(data="switch_sync"))
+    bad = packet(stamp=rig.clock.now)
+    bad.name = []
+    node._on_follower(bad)
+    assert any("follower state rejected" in w for w in warnings)
+
+
+def test_rejected_follower_warning_is_throttled_when_idle(make_node, monkeypatch):
+    rig = make_node()
+    node = rig.node
+    warnings = []
+    monkeypatch.setattr(node, "get_logger", lambda: SimpleNamespace(
+        warning=warnings.append, info=lambda _m: None, error=lambda _m: None))
+    bad = packet()
+    bad.name = []
+    for _ in range(10):
+        node._on_follower(bad)
+        rig.clock.now += 0.01
+    assert len(warnings) == 1
+    rig.clock.now += 2.0
+    node._on_follower(bad)
+    assert len(warnings) == 2
+
+
 def test_receive_timeout_survives_paused_ros_clock(make_node, monkeypatch):
     rig = make_node()
     rig.node._on_follower(packet())
