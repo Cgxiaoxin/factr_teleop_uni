@@ -14,10 +14,11 @@ wbc_robot_bridge:
     interpolate_action_chunk: true
     policy_chunk_topic: /follower/policy_action_chunk
     # 关节限位（左右相同，rad）。机型 Marvin M6-S CCS-696 V4.0（Gento_Sky.urdf / skye_m6.urdf）。
-    left_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0472, -1.57]
-    left_joint_max: [2.9671, 2.09, 2.9671, 1.0472, 2.9671, 1.0472, 1.57]
-    right_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0472, -1.57]
-    right_joint_max: [2.9671, 2.09, 2.9671, 1.0472, 2.9671, 1.0472, 1.57]
+    # 不得超出 URDF：J4 上限 / J6 为 π/3=1.0471975512，写 1.0472 会超 2.4e-6 rad，WBC 每秒告警 projecting。
+    left_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0471975, -1.57]
+    left_joint_max: [2.9671, 2.09, 2.9671, 1.0471975, 2.9671, 1.0471975, 1.57]
+    right_joint_min: [-2.9671, -2.09, -2.9671, -2.5307, -2.9671, -1.0471975, -1.57]
+    right_joint_max: [2.9671, 2.09, 2.9671, 1.0471975, 2.9671, 1.0471975, 1.57]
     # 回 Home / 拖拽（位姿见 config/home_pose.yaml，单位 deg）
     home_speed_scale: 0.25          # 占设备关节速度限位的比例（当前 15%）
     home_speed_scale_min: 0.05  
