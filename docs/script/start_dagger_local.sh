@@ -28,4 +28,5 @@ echo "== local dagger leaders SIDE=${SIDE} thor_zmq=${THOR_ZMQ} DOMAIN=${ROS_DOM
 exec ros2 launch teleop_bringup factr_leader_zmq.launch.py \
   "leader_device:=${LEADER_DEVICE}" \
   "side:=${SIDE}" \
+  "remote_clock_host:=${REMOTE_SSH}" \
   "thor_zmq:=${THOR_ZMQ}"

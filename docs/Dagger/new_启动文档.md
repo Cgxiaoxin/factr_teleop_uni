@@ -170,7 +170,7 @@ source /opt/ros/humble/setup.bash
 source /data/coding/tianji/wbc_python/install/setup.bash
 source /data/coding/tianji/factr_teleop_uni/ros2_ws/install/setup.bash
 
-export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 若 clock-sync 需要
+export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 若 clock-sync 需要；推荐改填 operator_ui.local.yaml
 # 现场默认只测右臂（左臂不动 / 不接管左）：SIDE=right
 # 双臂再: export SIDE=dual
 export SIDE=right

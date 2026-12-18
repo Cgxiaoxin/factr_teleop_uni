@@ -17,6 +17,9 @@ source "${SCRIPT_DIR}/lib/env.sh"
 
 factr_apply_profile
 
+echo "== clock sync profile=${ROBOT_PROFILE} via ${REMOTE_SSH} =="
+factr_sync_remote_clock
+
 echo "== remote bringup profile=${ROBOT_PROFILE} via ${REMOTE_SSH} (body_ip=${ROBOT_BODY_IP} pnc=${PNC_SCRIPT_NAME}) =="
 REMOTE_SCRIPT="$(factr_remote_bringup_inner 1)"
 exec ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new \

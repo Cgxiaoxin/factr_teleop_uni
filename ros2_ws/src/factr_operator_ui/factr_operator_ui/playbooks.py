@@ -6,6 +6,7 @@ import copy
 import os
 from typing import Any
 
+from factr_operator_ui.credentials import sudo_password
 from factr_operator_ui.session_state import UiMode
 
 _CONTROLLER_IP = {
@@ -51,8 +52,10 @@ def _base_env(profile: str, repo_root: str, cfg: dict[str, Any]) -> dict[str, st
         env["ROS_DOMAIN_ID"] = str(cfg["ros_domain_id"])
     elif "ROS_DOMAIN_ID" in os.environ:
         env["ROS_DOMAIN_ID"] = os.environ["ROS_DOMAIN_ID"]
-    if os.environ.get("TELEOP_REMOTE_SUDO_PASSWORD"):
-        env["TELEOP_REMOTE_SUDO_PASSWORD"] = os.environ["TELEOP_REMOTE_SUDO_PASSWORD"]
+    # Always set (even empty) so a password inherited for another profile never leaks.
+    password = sudo_password(cfg, key)
+    env["TELEOP_REMOTE_SUDO_PASSWORD"] = password
+    env["_FACTR_SUDO_RESOLVED_FOR"] = key if password else ""
     return env
 
 

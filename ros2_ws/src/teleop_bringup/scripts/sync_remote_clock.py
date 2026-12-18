@@ -9,8 +9,11 @@ Wired RTT can be ~1ms while wall-clock skew is still hundreds of ms — this too
 fixes the wall clocks, not network latency.
 
 Usage:
-  sync_remote_clock.py --host user@6.6.7.101
+  sync_remote_clock.py --host user@6.6.7.101 --label thor
   TELEOP_REMOTE_SUDO_PASSWORD=... sync_remote_clock.py --host user@6.6.7.101
+
+The sudo password comes only from TELEOP_REMOTE_SUDO_PASSWORD; docs/script/lib/env.sh
+resolves it per profile (operator_ui.local.yaml sudo_passwords.<profile>).
 
 Exit codes: 0 aligned/synced, 1 failed (unless --warn-only).
 """
@@ -26,6 +29,14 @@ import time
 
 
 PREFIX = "[clock-sync]"
+PASSWORD_HINT = (
+    "填写 ros2_ws/src/factr_operator_ui/config/operator_ui.local.yaml 的 "
+    "sudo_passwords.{label}，或 export {env}_SUDO_PASSWORD"
+)
+
+
+class SudoError(RuntimeError):
+    """Remote sudo refused: password missing or wrong."""
 
 
 def _log(msg: str) -> None:
@@ -66,6 +77,36 @@ def _sudo_prefix(password: str | None) -> str:
     return "sudo -n"
 
 
+def classify_sudo_failure(detail: str, password_set: bool) -> str | None:
+    """Return 'missing' / 'wrong' for sudo auth failures, None otherwise."""
+    text = detail.lower()
+    if "incorrect password" in text or "sorry, try again" in text:
+        return "wrong"
+    if "password is required" in text or "no password was provided" in text:
+        return "wrong" if password_set else "missing"
+    if "terminal is required" in text or "askpass" in text:
+        return "wrong" if password_set else "missing"
+    return None
+
+
+def sudo_message(kind: str, label: str) -> str:
+    hint = PASSWORD_HINT.format(label=label, env=label.upper())
+    if kind == "missing":
+        return f"{label} 未配置 sudo 密码，无法对时（{hint}）"
+    return f"{label} sudo 密码错误，无法对时（{hint}）"
+
+
+def _check_sudo(host: str, password: str | None, label: str, timeout: float) -> None:
+    result = _ssh(host, f"{_sudo_prefix(password)} true", timeout=timeout)
+    if result.returncode == 0:
+        return
+    detail = (result.stderr or result.stdout or "").strip()
+    kind = classify_sudo_failure(detail, bool(password))
+    if kind is not None:
+        raise SudoError(sudo_message(kind, label))
+    raise RuntimeError(f"remote sudo failed: {detail or result.returncode}")
+
+
 def _set_remote_epoch(host: str, epoch: float, password: str | None, timeout: float) -> None:
     # Pause unsynced chrony so it cannot immediately fight the manual step.
     sudo = _sudo_prefix(password)
@@ -77,10 +118,7 @@ def _set_remote_epoch(host: str, epoch: float, password: str | None, timeout: fl
     result = _ssh(host, remote, timeout=timeout)
     if result.returncode != 0:
         detail = (result.stderr or result.stdout or "").strip()
-        hint = ""
-        if not password and "password" in detail.lower():
-            hint = " Set TELEOP_REMOTE_SUDO_PASSWORD or NOPASSWD for date/hwclock."
-        raise RuntimeError(f"failed to set remote clock: {detail or result.returncode}.{hint}")
+        raise RuntimeError(f"failed to set remote clock: {detail or result.returncode}")
 
 
 def _measure_skew(host: str, timeout: float) -> tuple[float, float, float]:
@@ -91,6 +129,20 @@ def _measure_skew(host: str, timeout: float) -> tuple[float, float, float]:
     return local_mid - remote, local_mid, remote
 
 
+def consequence(skew: float | None, max_age: float, future_tol: float) -> str:
+    """Explain what the leader will do with follower stamps at this skew (local-remote)."""
+    if skew is None:
+        return "未测得时钟偏差；若遥操时出现 Rejected follower state，先修复 SSH / 对时"
+    if skew > max_age:
+        return (f"本机比远端快 {skew:.2f}s > 主臂过期阈值 {max_age:.2f}s："
+                "主臂将拒收从臂状态，小臂同步会被拒绝 / 遥操立即停止（UI 仍可能显示 READY）")
+    if -skew > future_tol:
+        return (f"本机比远端慢 {-skew:.2f}s > 主臂未来容差 {future_tol:.2f}s："
+                "主臂将拒收从臂状态，小臂同步会被拒绝 / 遥操立即停止（UI 仍可能显示 READY）")
+    return (f"偏差 {skew:+.3f}s 仍在主臂容差内（过期 {max_age:.2f}s / 未来 {future_tol:.2f}s），"
+            "可以遥操，但网络抖动余量变小")
+
+
 def sync_clock(
     host: str,
     *,
@@ -98,12 +150,20 @@ def sync_clock(
     password: str | None,
     timeout: float,
     dry_run: bool,
+    label: str = "remote",
+    check_sudo: bool = False,
 ) -> float:
-    _log(f"host={host}")
+    _log(f"host={host} label={label}")
     skew, local_mid, remote = _measure_skew(host, timeout)
     _log(f"local={local_mid:.6f}  remote={remote:.6f}  skew(local-remote)={skew:+.6f}s")
     if abs(skew) <= max_skew_s:
         _log(f"OK: |skew|={abs(skew):.6f}s <= limit={max_skew_s:.3f}s")
+        if check_sudo and not dry_run:
+            try:
+                _check_sudo(host, password, label, timeout)
+                _log(f"sudo OK ({label})")
+            except SudoError as exc:
+                _log(f"WARN: {exc}；本次已对齐，下次漂移时将无法自动修正")
         return skew
 
     _log(
@@ -113,6 +173,8 @@ def sync_clock(
     if dry_run:
         _log("dry-run: not changing remote clock")
         return skew
+
+    _check_sudo(host, password, label, timeout)
 
     # Iterate. Measure SSH RTT, set remote to now+half_RTT, then correct residual.
     last_skew = skew
@@ -143,6 +205,7 @@ def sync_clock(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", required=True, help="SSH target, e.g. user@6.6.7.101")
+    parser.add_argument("--label", default="", help="Profile name for messages (thor / orin)")
     parser.add_argument(
         "--max-skew",
         type=float,
@@ -151,16 +214,27 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--timeout", type=float, default=15.0, help="SSH command timeout")
     parser.add_argument(
+        "--leader-max-age", type=float, default=1.5,
+        help="factr_leader runtime.state_timeout, for the consequence hint",
+    )
+    parser.add_argument(
+        "--leader-future-tol", type=float, default=0.5,
+        help="factr_leader future tolerance, for the consequence hint",
+    )
+    parser.add_argument(
         "--warn-only",
         action="store_true",
         help="Print warnings but exit 0 even if sync fails (launch-friendly)",
     )
     parser.add_argument("--dry-run", action="store_true", help="Measure only; do not set remote time")
-    args = parser.parse_args(argv)
-
-    password = os.environ.get("TELEOP_REMOTE_SUDO_PASSWORD") or os.environ.get(
-        "THOR_SUDO_PASSWORD"
+    parser.add_argument(
+        "--check-sudo", action="store_true",
+        help="Validate the sudo password even when clocks are already aligned",
     )
+    args = parser.parse_args(argv)
+    label = args.label or args.host
+
+    password = os.environ.get("TELEOP_REMOTE_SUDO_PASSWORD") or None
     try:
         skew = sync_clock(
             args.host,
@@ -168,16 +242,20 @@ def main(argv: list[str] | None = None) -> int:
             password=password,
             timeout=args.timeout,
             dry_run=args.dry_run,
+            label=label,
+            check_sudo=args.check_sudo,
         )
         if abs(skew) > args.max_skew and args.dry_run:
+            _log(f"后果: {consequence(skew, args.leader_max_age, args.leader_future_tol)}")
             return 0 if args.warn_only else 1
         return 0
     except Exception as exc:  # noqa: BLE001 - CLI boundary
         _log(f"ERROR: {exc}")
-        _log(
-            "Follower JointState stamps use the remote clock. Until clocks match, "
-            "factr_leader may reject states as stale and refuse switch_sync."
-        )
+        try:
+            skew = _measure_skew(args.host, min(args.timeout, 5.0))[0]
+        except Exception:  # noqa: BLE001 - best-effort hint only
+            skew = None
+        _log(f"后果: {consequence(skew, args.leader_max_age, args.leader_future_tol)}")
         return 0 if args.warn_only else 1
 
 

@@ -6,7 +6,8 @@
 #
 # Usage:
 #   ./docs/script/quick_start.sh
-#   TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
+#   ROBOT_PROFILE=orin ./docs/script/quick_start.sh
+# Remote sudo password (clock sync): ros2_ws/src/factr_operator_ui/config/operator_ui.local.yaml
 
 set -euo pipefail
 

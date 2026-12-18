@@ -8,7 +8,7 @@
 - Thor：`user@6.6.7.101` SSH 密钥；Orin：`nvidia@6.6.7.100` SSH 密钥
 - 远端 `~/wbc_ws/x_wbc`（bringup：`pnc_gento_thor` / `pnc_gento_orin`）
 - DAgger 另需：远端 `/data/ros2-teleop-gento/ros2_ws` 已编；5090 策略已起（默认 `tcp://192.168.201.253:5557`）
-- 时钟同步若需 sudo：`export TELEOP_REMOTE_SUDO_PASSWORD='...'`
+- 时钟同步需要远端 sudo 密码：见下文「远端 sudo 密码与自动对时」
 - 前端改动：`cd ros2_ws/src/factr_operator_ui/web && npm ci && npm run build`，再 colcon
 
 ## 启动 UI
@@ -84,6 +84,33 @@ THOR/ORIN → DAgger → 启动会话：
 
 DAgger 干预命令经 SSH 发到远端 `/skye/intervention_cmd`（PC↔Thor 遥操走 ZMQ，不共 Domain）。
 
+## 远端 sudo 密码与自动对时
+
+从臂 `/joint_states` 的时间戳来自 Thor/Orin 的时钟。主臂拒收时间戳过期超过 1.5 s 或超前超过 0.5 s 的从臂状态，所以**每次启动会话都会自动对时**：
+- 「运控基座」日志：`start_thor_bringup.sh` 先测偏差，超过 0.15 s 就用 sudo 修正远端时钟，并且每次都校验一遍 sudo 密码；
+- 「本机 Teleop」日志：launch 内再测一次（通常直接显示 `OK`）。
+
+密码统一放在 `default.yaml` 的 `sudo_passwords.{thor,orin}` 字段，**仓库里保持为空**。各机器把真实密码写进同目录的 `operator_ui.local.yaml`（已 gitignore）：
+
+```bash
+cd ros2_ws/src/factr_operator_ui/config
+cp operator_ui.local.yaml.example operator_ui.local.yaml   # 填 sudo_passwords.thor / orin
+```
+
+UI 和 CLI 脚本（`docs/script/lib/env.sh`）都读这个文件。优先级：`TELEOP_REMOTE_SUDO_PASSWORD` > `THOR_SUDO_PASSWORD` / `ORIN_SUDO_PASSWORD` > `operator_ui.local.yaml` > `default.yaml`。
+
+日志中的 `[clock-sync]` 提示：
+
+| 日志 | 含义 |
+|------|------|
+| `OK: \|skew\|=...` / `sudo OK (orin)` | 已对齐，密码可用 |
+| `orin 未配置 sudo 密码，无法对时` | 字段为空，且远端没有配 NOPASSWD |
+| `orin sudo 密码错误，无法对时` | 密码不对 |
+| `后果: ... 主臂将拒收从臂状态` | 偏差超出主臂容差：UI 仍可能显示 READY，但小臂同步会被拒绝，遥操会立即停止 |
+| `后果: ... 仍在主臂容差内` | 可以继续遥操，但网络抖动的余量变小了 |
+
+对时失败**不会**阻断启动（只告警）。bridge / WBC / 拖拽 / 回 Home 不依赖跨机时间戳，仍然可用。
+
 ## 运控基座生命周期
 
 - **结束会话 / Ctrl+C**：**默认不释放**远端运控基座（停本机 leaders + SSH 日志尾）。迭代遥操更快；191 控制器由唯一 bringup 持有。
@@ -106,6 +133,6 @@ pkill -f factr_operator_ui
 ## CLI
 
 ```bash
-ROBOT_PROFILE=thor TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
+ROBOT_PROFILE=thor ./docs/script/quick_start.sh
 ROBOT_PROFILE=orin ./docs/script/start_thor_bringup.sh
 ```

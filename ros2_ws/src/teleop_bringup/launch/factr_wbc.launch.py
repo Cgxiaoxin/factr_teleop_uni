@@ -31,6 +31,8 @@ def _sync_remote_clock(host: str, max_skew: str) -> None:
         max_skew,
         "--warn-only",
     ]
+    if os.environ.get("ROBOT_PROFILE"):
+        cmd += ["--label", os.environ["ROBOT_PROFILE"]]
     print(f"[factr_wbc] syncing remote clock via: {' '.join(cmd)}", flush=True)
     subprocess.run(cmd, check=False)
 

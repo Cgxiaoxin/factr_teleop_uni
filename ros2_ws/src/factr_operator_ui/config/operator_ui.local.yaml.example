@@ -1,0 +1,5 @@
+# 本机覆盖配置：复制为 operator_ui.local.yaml（已 gitignore，不会提交）后填写。
+# Operator UI 与 docs/script/lib/env.sh 都读这个文件；值覆盖 default.yaml 同名字段。
+sudo_passwords:
+  thor: ""
+  orin: ""

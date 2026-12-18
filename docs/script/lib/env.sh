@@ -52,6 +52,58 @@ factr_apply_profile() {
   export THOR_ROS_DISTRO="${REMOTE_ROS_DISTRO}"
   export REMOTE_BRINGUP_CMD="${REMOTE_BRINGUP_CMD:-${THOR_BRINGUP_CMD:-}}"
   export THOR_BRINGUP_CMD="${REMOTE_BRINGUP_CMD}"
+  factr_resolve_sudo_password "${ROBOT_PROFILE}"
+}
+
+# Remote sudo password (clock sync only). Single source: Operator UI config
+# sudo_passwords.<profile> (default.yaml keeps it empty; put real values in the
+# gitignored operator_ui.local.yaml). Never hardcode passwords in scripts/docs.
+# Priority: TELEOP_REMOTE_SUDO_PASSWORD > <PROFILE>_SUDO_PASSWORD > local.yaml > default.yaml.
+export FACTR_UI_CONFIG_DIR="${FACTR_UI_CONFIG_DIR:-${ROS2_WS}/src/factr_operator_ui/config}"
+factr_resolve_sudo_password() {
+  local p="${1:-${ROBOT_PROFILE}}" var val
+  # Drop a value this function resolved for a different profile earlier.
+  if [[ -n "${_FACTR_SUDO_RESOLVED_FOR:-}" && "${_FACTR_SUDO_RESOLVED_FOR}" != "${p}" ]]; then
+    unset TELEOP_REMOTE_SUDO_PASSWORD _FACTR_SUDO_RESOLVED_FOR
+  fi
+  [[ -n "${TELEOP_REMOTE_SUDO_PASSWORD:-}" ]] && return 0
+  var="$(printf '%s' "${p}" | tr '[:lower:]' '[:upper:]')_SUDO_PASSWORD"
+  val="${!var:-}"
+  if [[ -z "${val}" ]]; then
+    val="$(python3 - "${p}" "${FACTR_UI_CONFIG_DIR}/operator_ui.local.yaml" \
+      "${FACTR_UI_CONFIG_DIR}/default.yaml" 2>/dev/null <<'PY' || true
+import sys
+import yaml
+for path in sys.argv[2:]:
+    try:
+        with open(path) as f:
+            data = yaml.safe_load(f) or {}
+    except OSError:
+        continue
+    val = (data.get("sudo_passwords") or {}).get(sys.argv[1])
+    if val:
+        print(val, end="")
+        break
+PY
+)"
+  fi
+  if [[ -n "${val}" ]]; then
+    export TELEOP_REMOTE_SUDO_PASSWORD="${val}"
+    export _FACTR_SUDO_RESOLVED_FOR="${p}"
+  fi
+  return 0
+}
+
+# Best-effort wall-clock alignment with REMOTE_SSH; never fails the caller.
+# Lines are prefixed [clock-sync] so the Operator UI step log keeps them.
+factr_sync_remote_clock() {
+  if [[ "${SYNC_REMOTE_CLOCK:-true}" != "true" ]]; then
+    echo "[clock-sync] skipped (SYNC_REMOTE_CLOCK=${SYNC_REMOTE_CLOCK})"
+    return 0
+  fi
+  python3 "${ROS2_WS}/src/teleop_bringup/scripts/sync_remote_clock.py" \
+    --host "${REMOTE_SSH}" --label "${ROBOT_PROFILE}" \
+    --max-skew "${REMOTE_CLOCK_MAX_SKEW:-0.15}" --check-sudo --warn-only || true
 }
 factr_apply_profile
 

@@ -20,6 +20,13 @@ body_ips:
   thor: "6.6.7.191"
   orin: "6.6.7.190"
 
+# 远端 sudo 密码，仅用于每次启动时对齐时钟。此处保持为空，勿提交真实密码。
+# 本机填写到同目录 operator_ui.local.yaml（已 gitignore，见 operator_ui.local.yaml.example）；
+# CLI 脚本（docs/script/lib/env.sh）读同一文件。为空或错误时，运控基座日志给出 [clock-sync] 提示。
+sudo_passwords:
+  thor: ""
+  orin: ""
+
 # Local PC cleanup only. Remote pnc is detached and is NOT killed on session stop;
 # use UI「重启运控基座」or docs/script/kill_remote_bringup.sh / restart_remote_bringup.sh.
 cleanup_stale_commands:

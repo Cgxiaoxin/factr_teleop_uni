@@ -30,8 +30,8 @@ export TELEOP_REMOTE_SUDO_PASSWORD='...'
 Thor bringup + 本机 launch（**不含** sync/teleop）见 [`docs/script/quick_start.sh`](script/quick_start.sh)；浏览器会话见 [Operator_UI使用说明.md](Operator_UI使用说明.md)。
 
 ```bash
-# 仓库根
-TELEOP_REMOTE_SUDO_PASSWORD='1' ./docs/script/quick_start.sh
+# 仓库根（sudo 密码填在 factr_operator_ui/config/operator_ui.local.yaml，见 Operator_UI使用说明.md）
+./docs/script/quick_start.sh
 # 或 UI：
 ./docs/script/start_operator_ui.sh
 # pkill 运控基座（按机台选择 profile）
@@ -59,7 +59,7 @@ ROBOT_PROFILE=orin ./docs/script/restart_remote_bringup.sh
 
 ```bash
 export SIDE=dual
-export TELEOP_REMOTE_SUDO_PASSWORD='1'   # 如需要
+export TELEOP_REMOTE_SUDO_PASSWORD='...'   # 如需要；推荐改填 operator_ui.local.yaml
 
 ros2 launch teleop_bringup factr_wbc.launch.py \
   leader_device:=thor \

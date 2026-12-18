@@ -13,6 +13,7 @@ from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 
 from factr_operator_ui.api_app import create_app
+from factr_operator_ui.credentials import merge_local_config
 from factr_operator_ui.leader_arms import LeaderArmGate
 from factr_operator_ui.ros_bridge import RosBridge
 from factr_operator_ui.snapshot import SnapshotBuilder
@@ -64,7 +65,7 @@ def main(args=None) -> None:
 
     repo_root_param = node.declare_parameter("repo_root", "").value
     repo_root = str(repo_root_param).strip() or _detect_repo_root()
-    cfg = _load_config(node)
+    cfg = merge_local_config(_load_config(node), repo_root)
 
     leader_gate = LeaderArmGate()
     bridge = RosBridge(node, repo_root=repo_root, cfg=cfg, leader_gate=leader_gate)
